@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="港式茶餐廳" />
-  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v1.2</title>
+  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v1.3</title>
   <style>
     * {
       box-sizing: border-box;
@@ -112,11 +112,11 @@
 
   <script>
     // =========================================================================
-    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v1.2 (Stage 1 Breakfast + Stage 2 Lunch)
+    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v1.3 (Stage 1 Breakfast + Stage 2 Lunch)
     // Fixed logical resolution: 1280 x 720 (16:9) with crisp HiDPI scaling
     // =========================================================================
 
-    const VERSION = "v1.2";
+    const VERSION = "v1.3";
     const LOGICAL_W = 1280;
     const LOGICAL_H = 720;
 
@@ -326,6 +326,10 @@
       drop: () => {
         playTone(340, "triangle", 0.08, 0.2, 0, 1800);
       },
+      bounce: () => {
+        playTone(420, "triangle", 0.09, 0.2, 0, 2400);
+        playTone(620, "sine", 0.09, 0.16, 0.04, 3000);
+      },
       dash: () => {
         playNoise(0.12, 0.16, "bandpass", 1200, 0);
       },
@@ -479,7 +483,6 @@
     };
 
     const ITEM_LABELS = {
-      // Stage 1 items
       raw_bun: "菠蘿包",
       warm_bun: "熱菠蘿包",
       butter: "牛油",
@@ -492,7 +495,6 @@
       raw_bread: "方包",
       fried_toast: "炸多士",
       french_toast: "西多士",
-      // Stage 2 items
       raw_rice: "白飯",
       baked_rice: "焗飯底",
       raw_pork: "豬扒",
@@ -506,13 +508,12 @@
       raw_hofun: "河粉+牛",
       beef_hofun: "乾炒牛河",
       milk_tea: "凍奶茶",
-      // Shared
       burnt: "燶咗食物",
       extinguisher: "滅火筒"
     };
 
     let currentStage = 1;
-    let gameState = "title"; // "title" | "playing" | "paused" | "recipe" | "gameover"
+    let gameState = "title";
     let prevStateBeforeRecipe = "playing";
 
     let timeLeft = SHIFT_DURATION;
@@ -540,7 +541,6 @@
       walkPhase: 0
     };
 
-    // Kitchen stations (v1.1 verified layout)
     const stations = {
       sink:        { x: 32, y: 120, w: 104, h: 62 },
       chopBoard:   { x: 148, y: 124, w: 104, h: 54, item: null, progress: 0 },
@@ -580,18 +580,17 @@
     ];
 
     const COLLIDERS = [
-      { x: 0, y: 0, w: 1280, h: 92 },        // Top HUD
-      { x: 20, y: 112, w: 595, h: 100 },     // Top counter
-      { x: 20, y: 212, w: 86, h: 270 },      // Left counter
-      { x: 188, y: 586, w: 372, h: 114 },    // Bottom stove counter
-      { x: 630, y: 92, w: 86, h: 628 },      // Serving pass wall
-      { x: -20, y: 0, w: 20, h: 720 },       // Left screen wall
-      { x: 0, y: 720, w: 1280, h: 20 }       // Bottom screen wall
+      { x: 0, y: 0, w: 1280, h: 92 },
+      { x: 20, y: 112, w: 595, h: 100 },
+      { x: 20, y: 212, w: 86, h: 270 },
+      { x: 188, y: 586, w: 372, h: 114 },
+      { x: 630, y: 92, w: 86, h: 628 },
+      { x: -20, y: 0, w: 20, h: 720 },
+      { x: 0, y: 720, w: 1280, h: 20 }
     ];
 
     function startStage(stageNum) {
       currentStage = stageNum;
-      const cfg = STAGE_CONFIGS[currentStage];
 
       timeLeft = SHIFT_DURATION;
       score = 0;
@@ -635,7 +634,6 @@
 
       booths.forEach(b => { b.dish = null; b.dishTimer = 0; });
 
-      // Adjust BGM tempo slightly faster for Lunch Rush
       if (isAudioOn && bgmTimer) {
         clearInterval(bgmTimer);
         bgmTimer = setInterval(tickBGM, currentStage === 2 ? 152 : 165);
@@ -728,7 +726,6 @@
         setAudioEnabled(true);
       }
 
-      // 1. Top-Right HUD Buttons
       if (lx >= 1090 && lx <= 1146 && ly >= 12 && ly <= 70) {
         if (gameState === "playing") gameState = "paused";
         else if (gameState === "paused") gameState = "playing";
@@ -749,14 +746,11 @@
         return;
       }
 
-      // 2. Title Screen (Stage 1 & Stage 2 Selection Cards)
       if (gameState === "title") {
-        // Stage 1 Card (x: 260..615, y: 260..535)
         if (lx >= 260 && lx <= 615 && ly >= 260 && ly <= 535) {
           startStage(1);
           return;
         }
-        // Stage 2 Card (x: 665..1020, y: 260..535)
         if (lx >= 665 && lx <= 1020 && ly >= 260 && ly <= 535) {
           if (saveData.s1Stars >= 1) {
             startStage(2);
@@ -788,12 +782,10 @@
       }
 
       if (gameState === "gameover") {
-        // Play Again button
         if (lx >= 360 && lx <= 620 && ly >= 496 && ly <= 568) {
           startStage(currentStage);
           return;
         }
-        // Next Stage / Stage Select button
         if (lx >= 660 && lx <= 920 && ly >= 496 && ly <= 568) {
           if (currentStage === 1 && saveData.s1Stars >= 1) {
             startStage(2);
@@ -805,7 +797,6 @@
         return;
       }
 
-      // 3. Mobile Touch Controls during gameplay
       if (gameState === "playing" && showTouchControls) {
         if (Math.hypot(lx - DPAD.cx, ly - DPAD.cy) <= DPAD.hitR) {
           dpadTouchId = touchId;
@@ -866,7 +857,7 @@
     });
 
     // =========================================================================
-    // INTERACTION, COOKING & FLOOR DROP/PICKUP LOGIC (Stage 1 & Stage 2)
+    // INTERACTION, COOKING & NON-OVERLAPPING FLOOR DROP/PICKUP LOGIC (v1.3)
     // =========================================================================
 
     function getNearestStation() {
@@ -880,7 +871,9 @@
         const cx = Math.max(st.x, Math.min(px, st.x + st.w));
         const cy = Math.max(st.y, Math.min(py, st.y + st.h));
         const d = Math.hypot(px - cx, py - cy);
-        if (d < bestDist) {
+        // v1.3: Generous reach for left-counter oven so Stage 2 rice/pork interactions never miss
+        const reach = key === "oven" ? 96 : 78;
+        if (d < reach && d < bestDist) {
           bestDist = d;
           bestKey = key;
         }
@@ -892,7 +885,7 @@
       const px = chef.x + chef.facingX * 18;
       const py = chef.y + chef.facingY * 18;
       let bestIdx = -1;
-      let bestDist = 56;
+      let bestDist = 54;
       droppedItems.forEach((dItem, idx) => {
         const d = Math.hypot(px - dItem.x, py - dItem.y);
         if (d < bestDist) {
@@ -911,7 +904,6 @@
 
       if (key === "sink") return (h && h !== "extinguisher") ? "棄置" : "";
 
-      // Crates
       if (key === "crateTop1") {
         if (!h) return `拿 ${cfg.crates.top1.label}`;
         if (currentStage === 2 && h === "chopped_charsiu") return "加白飯→滑蛋叉燒飯!";
@@ -931,7 +923,6 @@
       if (key === "crateLeft1") return !h ? `拿 ${cfg.crates.left1.label}` : "";
       if (key === "crateLeft2") return !h ? `拿 ${cfg.crates.left2.label}` : "";
 
-      // Chopping Board
       if (key === "chopBoard") {
         if (currentStage === 1) {
           if (!st.item && h === "raw_lemon") return "放上 檸檬";
@@ -945,7 +936,6 @@
         return "";
       }
 
-      // Tea Pot
       if (key === "teaPot") {
         if (currentStage === 1) {
           if (st.state === "idle" && h === "sliced_lemon") return "沖 凍檸茶";
@@ -957,7 +947,6 @@
         return "";
       }
 
-      // Oven
       if (key === "oven") {
         if (currentStage === 1) {
           if (st.state === "idle" && h === "raw_bun") return "焗 菠蘿包";
@@ -971,7 +960,6 @@
         return "";
       }
 
-      // Pot
       if (key === "noodlePot") {
         if (currentStage === 1) {
           if (st.state === "idle" && h === "raw_noodles") return "煮 沙嗲牛麵";
@@ -984,7 +972,6 @@
         return "";
       }
 
-      // Wok
       if (key === "wok") {
         if (st.state === "fire") return h === "extinguisher" ? "滅火！" : "火警！快拿滅火筒";
         if (currentStage === 1) {
@@ -998,14 +985,12 @@
         return "";
       }
 
-      // Extinguisher
       if (key === "extinguisher") {
         if (st.present && !h) return "拿 滅火筒";
         if (!st.present && h === "extinguisher") return "放回 滅火筒";
         return "";
       }
 
-      // Serving Pass
       if (key === "pass") {
         if (cfg.dishes[h]) return "出餐！";
         return "";
@@ -1022,22 +1007,76 @@
       }
     }
 
+    // v1.3: Non-overlapping bounce placement on the kitchen floor
+    function findNonOverlappingFloorSpot(startX, startY) {
+      const minDist = 48; // prevents overlapping / stacking sprites
+      const clampX = (v) => Math.max(134, Math.min(598, v));
+      const clampY = (v) => Math.max(242, Math.min(554, v));
+
+      let x = clampX(startX);
+      let y = clampY(startY);
+      let bounced = false;
+
+      // Push away from nearby dropped items across multiple passes
+      for (let pass = 0; pass < 8; pass++) {
+        let movedThisPass = false;
+        for (const other of droppedItems) {
+          const dx = x - other.x;
+          const dy = y - other.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < minDist) {
+            bounced = true;
+            movedThisPass = true;
+            const angle = dist > 0.001
+              ? Math.atan2(dy, dx)
+              : ((droppedItems.length * 1.15) % (Math.PI * 2));
+            const push = minDist - dist + 6;
+            x = clampX(x + Math.cos(angle) * push);
+            y = clampY(y + Math.sin(angle) * push);
+          }
+        }
+        if (!movedThisPass) break;
+      }
+
+      // Spiral search fallback if floor spot is still crowded
+      if (droppedItems.some(o => Math.hypot(x - o.x, y - o.y) < minDist)) {
+        bounced = true;
+        for (let radius = 56; radius <= 220; radius += 20) {
+          for (let i = 0; i < 16; i++) {
+            const ang = (Math.PI * 2 * i) / 16;
+            const candX = clampX(startX + Math.cos(ang) * radius);
+            const candY = clampY(startY + Math.sin(ang) * radius);
+            if (!droppedItems.some(o => Math.hypot(candX - o.x, candY - o.y) < minDist)) {
+              return { x: candX, y: candY, bounced };
+            }
+          }
+        }
+      }
+
+      return { x, y, bounced };
+    }
+
     function dropHeldItemOnFloor() {
       if (!chef.holding) return;
-      const rawX = chef.x + chef.facingX * 22;
-      const rawY = chef.y + chef.facingY * 22 + 8;
-      const dropX = Math.max(132, Math.min(602, rawX));
-      const dropY = Math.max(238, Math.min(558, rawY));
+      const rawX = chef.x + chef.facingX * 26;
+      const rawY = chef.y + chef.facingY * 26 + 8;
+      const spot = findNonOverlappingFloorSpot(rawX, rawY);
 
       droppedItems.push({
         id: Math.random().toString(36).slice(2),
         item: chef.holding,
-        x: dropX,
-        y: dropY
+        x: spot.x,
+        y: spot.y
       });
       chef.holding = null;
-      SFX.drop();
-      addPopup(dropX, dropY - 18, "放下", "#e0e0e0");
+
+      if (spot.bounced) {
+        SFX.bounce();
+        addPopup(spot.x, spot.y - 20, "彈開！", "#81d4fa");
+      } else {
+        SFX.drop();
+        addPopup(spot.x, spot.y - 18, "放下", "#e0e0e0");
+      }
     }
 
     function handleInteract() {
@@ -1046,7 +1085,6 @@
       const h = chef.holding;
       const cfg = STAGE_CONFIGS[currentStage];
 
-      // Floor drop / pickup when no valid station action applies
       if (!key || !prompt) {
         if (!h) {
           const dropIdx = getNearestDroppedItem();
@@ -1065,7 +1103,6 @@
 
       const st = stations[key];
 
-      // 1. Sink
       if (key === "sink") {
         if (h && h !== "extinguisher") {
           chef.holding = null;
@@ -1075,7 +1112,6 @@
         return;
       }
 
-      // 2. Ingredient Crates
       if (key === "crateTop1") {
         if (!h) {
           chef.holding = cfg.crates.top1.give;
@@ -1136,7 +1172,6 @@
         return;
       }
 
-      // 3. Chopping Board
       if (key === "chopBoard") {
         const rawTarget = currentStage === 1 ? "raw_lemon" : "raw_charsiu";
         const doneTarget = currentStage === 1 ? "sliced_lemon" : "chopped_charsiu";
@@ -1163,7 +1198,6 @@
         return;
       }
 
-      // 4. Tea Pot
       if (key === "teaPot") {
         if (currentStage === 1) {
           if (st.state === "idle" && h === "sliced_lemon") {
@@ -1192,7 +1226,6 @@
         return;
       }
 
-      // 5. Oven
       if (key === "oven") {
         if (currentStage === 1) {
           if (st.state === "idle" && h === "raw_bun") {
@@ -1234,7 +1267,6 @@
         return;
       }
 
-      // 6. Pot
       if (key === "noodlePot") {
         if (currentStage === 1) {
           if (st.state === "idle" && h === "raw_noodles") {
@@ -1270,7 +1302,6 @@
         return;
       }
 
-      // 7. Wok
       if (key === "wok") {
         if (st.state === "fire") {
           if (h === "extinguisher") {
@@ -1324,7 +1355,6 @@
         return;
       }
 
-      // 8. Fire Extinguisher
       if (key === "extinguisher") {
         if (st.present && !h) {
           st.present = false;
@@ -1338,7 +1368,6 @@
         return;
       }
 
-      // 9. Serving Pass
       if (key === "pass") {
         if (!cfg.dishes[h]) return;
 
@@ -1408,14 +1437,12 @@
 
       const cfg = STAGE_CONFIGS[currentStage];
 
-      // 1. Shift Timer
       timeLeft -= dt;
       if (timeLeft <= 0) {
         finishShift();
         return;
       }
 
-      // 2. Chef Movement
       let mx = 0, my = 0;
       if (keys["arrowleft"] || keys["a"]) mx -= 1;
       if (keys["arrowright"] || keys["d"]) mx += 1;
@@ -1455,7 +1482,6 @@
       }
       if (!blockedY) chef.y = nextY;
 
-      // 3. Cooking Timers
       if (stations.teaPot.state === "cooking") {
         stations.teaPot.progress += dt / stations.teaPot.cookTime;
         if (stations.teaPot.progress >= 1) {
@@ -1507,7 +1533,6 @@
         }
       }
 
-      // 4. Orders Spawning & Patience
       orderSpawnTimer -= dt;
       if (orderSpawnTimer <= 0) {
         spawnOrder();
@@ -1526,7 +1551,6 @@
         }
       }
 
-      // 5. AI Waiter Delivery Loop
       if (waiter.speechTimer > 0) waiter.speechTimer -= dt;
       const wSpeed = currentStage === 2 ? 195 : 170;
 
@@ -1591,7 +1615,6 @@
         }
       });
 
-      // 6. Floating Popups
       for (let i = popups.length - 1; i >= 0; i--) {
         popups[i].y -= 32 * dt;
         popups[i].life -= dt;
@@ -1856,7 +1879,6 @@
       ctx.translate(x, y);
       ctx.scale(scale, scale);
       drawPlate(0, 2, 19);
-      // Wide soy-sauce rice noodles
       ctx.strokeStyle = "#8d491f";
       ctx.lineWidth = 3.6;
       ctx.lineCap = "round";
@@ -1867,13 +1889,11 @@
         ctx.quadraticCurveTo(7, i + 3, 11, i - 1);
         ctx.stroke();
       }
-      // Beef slices
       ctx.fillStyle = "#5d2914";
       ctx.beginPath();
       ctx.ellipse(-5, -4, 5.5, 3.2, 0.2, 0, Math.PI * 2);
       ctx.ellipse(5, 3, 5.5, 3.2, -0.3, 0, Math.PI * 2);
       ctx.fill();
-      // Spring onion & bean sprouts
       ctx.strokeStyle = "#66bb6a";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1887,7 +1907,6 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(scale, scale);
-      // Oval baking dish
       drawShadow(0, 5, 20, 14, 0.22);
       ctx.beginPath();
       ctx.ellipse(0, 0, 20, 14, 0, 0, Math.PI * 2);
@@ -1896,7 +1915,6 @@
       ctx.strokeStyle = "#3a322d";
       ctx.lineWidth = 2.2;
       ctx.stroke();
-      // Tomato sauce + melted cheese
       ctx.beginPath();
       ctx.ellipse(0, 0, 16, 10.5, 0, 0, Math.PI * 2);
       ctx.fillStyle = "#e53935";
@@ -1905,7 +1923,6 @@
       ctx.ellipse(0, -1, 13, 8, 0, 0, Math.PI * 2);
       ctx.fillStyle = "#ffd54f";
       ctx.fill();
-      // Charred cheese spots
       ctx.fillStyle = "#d84315";
       ctx.beginPath();
       ctx.arc(-5, -2, 2.5, 0, Math.PI * 2);
@@ -1920,17 +1937,14 @@
       ctx.translate(x, y);
       ctx.scale(scale, scale);
       drawPlate(0, 2, 19);
-      // White rice base
       ctx.beginPath();
       ctx.arc(0, 1, 14, 0, Math.PI * 2);
       ctx.fillStyle = "#fffdf7";
       ctx.fill();
-      // Scrambled egg
       ctx.beginPath();
       ctx.ellipse(-4, 0, 8, 9, 0.2, 0, Math.PI * 2);
       ctx.fillStyle = "#ffca28";
       ctx.fill();
-      // Glazed red Char Siu slices
       roundRect(1, -8, 10, 5, 2, "#c62828", "#6d1212", 1.2);
       roundRect(2, -1, 10, 5, 2, "#d32f2f", "#6d1212", 1.2);
       roundRect(0, 6, 10, 5, 2, "#b71c1c", "#6d1212", 1.2);
@@ -1946,10 +1960,8 @@
       ctx.arc(0, 1, 14, 0, Math.PI * 2);
       ctx.fillStyle = "#fffdf7";
       ctx.fill();
-      // Golden fried fish fillets
       roundRect(-10, -7, 13, 7, 3, "#e69b3a", "#6d3b09", 1.4);
       roundRect(-8, 2, 14, 7, 3, "#f5b841", "#6d3b09", 1.4);
-      // Sweet corn sauce
       ctx.beginPath();
       ctx.ellipse(4, 0, 8, 9, 0, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255, 235, 59, 0.88)";
@@ -1965,7 +1977,6 @@
 
     function drawItemSprite(item, x, y, scale = 1) {
       if (!item) return;
-      // Stage 1 items
       if (item === "raw_bun") {
         drawPineappleBun(x, y, scale * 0.9, false);
       } else if (item === "warm_bun") {
@@ -2019,9 +2030,7 @@
       } else if (item === "french_toast") {
         drawPlate(x, y + 2, 19 * scale);
         drawFrenchToast(x, y, scale * 0.95, true);
-      }
-      // Stage 2 items
-      else if (item === "raw_rice") {
+      } else if (item === "raw_rice") {
         ctx.beginPath();
         ctx.arc(x, y + 2, 14 * scale, 0, Math.PI, false);
         ctx.fillStyle = "#42a5f5";
@@ -2082,9 +2091,7 @@
         drawBeefHoFun(x, y, scale);
       } else if (item === "milk_tea") {
         drawIcedMilkTea(x, y, scale);
-      }
-      // Shared
-      else if (item === "burnt") {
+      } else if (item === "burnt") {
         ctx.beginPath();
         ctx.arc(x, y, 14 * scale, 0, Math.PI * 2);
         ctx.fillStyle = "#262220";
@@ -2323,10 +2330,8 @@
     function drawKitchenFurniture(t, activeStationKey) {
       const cfg = STAGE_CONFIGS[currentStage];
 
-      // --- TOP COUNTER ROW ---
       drawSteelCounter(20, 112, 595, 100);
 
-      // 1. Sink / Discard
       const sk = stations.sink;
       roundRect(sk.x, sk.y, sk.w, sk.h, 6, "#9aa5ad", "#2b3036", 2.2);
       roundRect(sk.x + 8, sk.y + 7, 44, 48, 4, "#7a868f", "#3a434a", 1.8);
@@ -2344,7 +2349,6 @@
       ctx.textBaseline = "middle";
       ctx.fillText("棄置", sk.x + 76, sk.y + 31);
 
-      // 2. Chopping Board
       const cb = stations.chopBoard;
       roundRect(cb.x, cb.y, cb.w, cb.h, 6, "#d49a59", "#5c3614", 2.2);
       ctx.fillStyle = "#5c3614";
@@ -2364,18 +2368,15 @@
         ctx.fillText("砧板", cb.x + 56, cb.y + 27);
       }
 
-      // 3. Top Ingredient Crates (Dynamic per stage)
       drawIngredientCrate(262, 114, 86, 74, cfg.crates.top1.label, cfg.crates.top1.give, cfg.crates.top1.fontSize);
       drawIngredientCrate(354, 114, 86, 74, cfg.crates.top2.label, cfg.crates.top2.give, cfg.crates.top2.fontSize);
       drawIngredientCrate(446, 114, 86, 74, cfg.crates.top3.label, cfg.crates.top3.give, cfg.crates.top3.fontSize);
       drawTeaPotStation(538, 114, 70, 74, t);
 
-      // --- LEFT WALL COUNTER ---
       drawSteelCounter(20, 212, 86, 270);
       drawIngredientCrate(26, 222, 74, 72, cfg.crates.left1.label, cfg.crates.left1.give, cfg.crates.left1.fontSize);
       drawIngredientCrate(26, 302, 74, 72, cfg.crates.left2.label, cfg.crates.left2.give, cfg.crates.left2.fontSize);
 
-      // Oven (焗爐)
       const ov = stations.oven;
       roundRect(ov.x, ov.y, ov.w, ov.h, 6, "#d7ccc8", "#3e2723", 2.2);
       roundRect(ov.x + 8, ov.y + 8, ov.w - 16, 32, 4, ov.state === "cooking" ? "#ff7043" : "#8d6e63", "#4e342e", 1.8);
@@ -2392,10 +2393,8 @@
       ctx.textBaseline = "middle";
       ctx.fillText("焗爐", ov.x + ov.w / 2, ov.y + ov.h - 15);
 
-      // --- BOTTOM STOVE & WOK ROW ---
       drawSteelCounter(188, 586, 372, 114);
 
-      // Stove 1: Pot
       const np = stations.noodlePot;
       roundRect(np.x, np.y, np.w, np.h, 8, "#37474f", "#1c2428", 2.5);
       ctx.beginPath();
@@ -2421,7 +2420,6 @@
         }
       }
 
-      // Stove 2: Wok
       const wk = stations.wok;
       roundRect(wk.x, wk.y, wk.w, wk.h, 8, "#37474f", "#1c2428", 2.5);
       ctx.strokeStyle = "#212121";
@@ -2462,7 +2460,6 @@
         drawSpeechBubble(wk.x + 54, wk.y - 24 + Math.sin(t * 10) * 2, "火警！", "#ffebee", "#b71c1c", "#b71c1c", 15);
       }
 
-      // Fire Extinguisher Stand
       if (stations.extinguisher.present) {
         drawFireExtinguisher(510, 634, 1.0);
       } else {
@@ -2475,7 +2472,6 @@
         ctx.setLineDash([]);
       }
 
-      // Highlight nearest interactable station
       if (gameState === "playing" && activeStationKey) {
         const st = stations[activeStationKey];
         const prompt = getStationPrompt(activeStationKey);
@@ -2856,7 +2852,6 @@
         ctx.fillText(d.sym, cx + d.dx, cy + d.dy + 1);
       });
 
-      // DASH
       ctx.beginPath();
       ctx.arc(BTN_DASH.cx, BTN_DASH.cy, BTN_DASH.r, 0, Math.PI * 2);
       ctx.fillStyle = chef.dashCooldown > 0 ? "rgba(90, 110, 100, 0.78)" : "rgba(46, 125, 91, 0.92)";
@@ -2872,7 +2867,6 @@
       ctx.font = '800 13px sans-serif';
       ctx.fillText("DASH", BTN_DASH.cx, BTN_DASH.cy + 14);
 
-      // ACTION
       ctx.beginPath();
       ctx.arc(BTN_ACTION.cx, BTN_ACTION.cy, BTN_ACTION.r, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(211, 47, 47, 0.94)";
@@ -2900,7 +2894,6 @@
       ctx.fillStyle = "rgba(18, 12, 8, 0.80)";
       ctx.fillRect(0, 92, LOGICAL_W, LOGICAL_H - 92);
 
-      // 1. TITLE SCREEN WITH STAGE 1 & STAGE 2 CARDS
       if (gameState === "title") {
         roundRect(210, 122, 860, 510, 18, "#2b1b14", "#d99b38", 4);
         ctx.fillStyle = "#ffd54f";
@@ -2911,7 +2904,6 @@
         ctx.font = '800 19px "PingFang HK", sans-serif';
         ctx.fillText(`選擇營業時段 (${VERSION})`, 640, 228);
 
-        // --- Stage 1 Card ---
         roundRect(260, 260, 355, 275, 16, "#3e2723", "#81c784", 3.5);
         ctx.fillStyle = "#ffd54f";
         ctx.font = '900 26px "PingFang HK", sans-serif';
@@ -2920,7 +2912,6 @@
         ctx.font = '700 15px "PingFang HK", sans-serif';
         ctx.fillText("菠蘿油 · 凍檸茶 · 沙嗲牛麵 · 西多士", 437, 334);
 
-        // Stars earned for Stage 1
         drawStar(397, 376, 16, 7, saveData.s1Stars >= 1);
         drawStar(437, 372, 19, 9, saveData.s1Stars >= 2);
         drawStar(477, 376, 16, 7, saveData.s1Stars >= 3);
@@ -2935,7 +2926,6 @@
         ctx.textBaseline = "middle";
         ctx.fillText("開始第 1 關 ▶", 437, 476);
 
-        // --- Stage 2 Card ---
         const s2Unlocked = saveData.s1Stars >= 1;
         roundRect(665, 260, 355, 275, 16, s2Unlocked ? "#3e2723" : "#261a15", s2Unlocked ? "#ffb74d" : "#6d4c41", 3.5);
         ctx.fillStyle = s2Unlocked ? "#ffd54f" : "#9e9e9e";
@@ -2970,7 +2960,6 @@
         ctx.fillText("電腦：方向鍵 / WASD 移動，空白鍵 互動/放下，Shift 衝刺  |  點右上「i」查看食譜及操作說明", 640, 594);
       }
 
-      // 2. PAUSED SCREEN
       if (gameState === "paused") {
         roundRect(420, 200, 440, 360, 16, "#2b1b14", "#d99b38", 4);
         ctx.fillStyle = "#ffd54f";
@@ -2993,7 +2982,6 @@
         ctx.fillText("返回選關畫面", 640, 495);
       }
 
-      // 3. STAGE-SPECIFIC RECIPE & CONTROLS MANUAL
       if (gameState === "recipe") {
         const cfg = STAGE_CONFIGS[currentStage];
         roundRect(150, 102, 980, 604, 18, "#2b1b14", "#d99b38", 4);
@@ -3020,7 +3008,6 @@
           ctx.fillText(r.desc, rx + 70, ry + 46);
         });
 
-        // Controls Manual Box
         roundRect(180, 412, 920, 268, 12, "#23150f", "#a1887f", 2.2);
         ctx.fillStyle = "#81c784";
         ctx.font = '900 20px "PingFang HK", sans-serif';
@@ -3062,7 +3049,6 @@
         ctx.fillText("💡 小貼士：iPhone 用 Safari「分享 → 加入主畫面」開啟，全螢幕畫面更大更易撳！", 640, 654);
       }
 
-      // 4. GAME OVER / SHIFT RESULTS
       if (gameState === "gameover") {
         const cfg = STAGE_CONFIGS[currentStage];
         const [s1, s2, s3] = cfg.starThresholds;
@@ -3098,14 +3084,12 @@
           ctx.fillText(`超時訂單：${expiredCount} 份   |   歷史最高：${saveData.s2Best}`, 640, 448);
         }
 
-        // Left Button: Play Again
         roundRect(360, 496, 260, 72, 14, "#2e7d5b", "#a5d6a7", 3.5);
         ctx.fillStyle = "#ffffff";
         ctx.font = '900 22px "PingFang HK", sans-serif';
         ctx.textBaseline = "middle";
         ctx.fillText("再玩本關", 490, 532);
 
-        // Right Button: Next Stage or Stage Select
         const canNext = currentStage === 1 && saveData.s1Stars >= 1;
         roundRect(660, 496, 260, 72, 14, canNext ? "#e65100" : "#5d4037", canNext ? "#ffe082" : "#d7ccc8", 3.5);
         ctx.fillStyle = "#ffffff";
