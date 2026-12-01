@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v0.1 Visual Preview</title>
+  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v0.2 Preview</title>
   <style>
     * {
       box-sizing: border-box;
@@ -41,32 +41,35 @@
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
       border-radius: 10px;
       background: #2b211c;
+      touch-action: none;
     }
 
-    /* Preview Toolbar (v0.1 only) */
+    /* Preview Toolbar (v0.2 only) */
     #preview-bar {
       position: fixed;
-      bottom: 10px;
+      bottom: 8px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(24, 16, 12, 0.88);
+      max-width: 96vw;
+      background: rgba(24, 16, 12, 0.9);
       border: 1.5px solid #d99b38;
       color: #fbe8c2;
-      padding: 6px 14px;
-      border-radius: 999px;
+      padding: 5px 12px;
+      border-radius: 16px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      font-size: 13px;
+      justify-content: center;
+      gap: 8px;
+      font-size: 12px;
       z-index: 20;
       backdrop-filter: blur(4px);
-      white-space: nowrap;
     }
 
     #preview-bar .badge {
       background: #c83e2b;
       color: #fff;
-      font-weight: 700;
+      font-weight: 800;
       padding: 2px 8px;
       border-radius: 999px;
       font-size: 12px;
@@ -81,10 +84,53 @@
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     #preview-bar button:hover {
       background: #38996f;
+    }
+
+    #preview-bar button.audio-btn {
+      background: #c97a16;
+      border-color: #ffd580;
+    }
+
+    #preview-bar button.audio-btn:hover {
+      background: #e08b1f;
+    }
+
+    #preview-bar button.fs-btn {
+      background: #3b5998;
+      border-color: #8ab4f8;
+    }
+
+    #preview-bar button.fs-btn:hover {
+      background: #4a6db5;
+    }
+
+    /* Toast notification for audio / fullscreen feedback */
+    #toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 14, 10, 0.92);
+      border: 1.5px solid #ffd54f;
+      color: #fff8e1;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
     }
 
     /* Portrait rotation hint for phones */
@@ -94,7 +140,7 @@
       top: 12px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(200, 62, 43, 0.94);
+      background: rgba(200, 62, 43, 0.95);
       color: #fff;
       padding: 6px 14px;
       border-radius: 999px;
@@ -105,57 +151,110 @@
       white-space: nowrap;
     }
 
-    @media (orientation: portrait) and (max-width: 768px) {
+    @media (orientation: portrait) and (max-width: 900px) {
       #rotate-hint {
         display: block;
       }
       #preview-bar {
         font-size: 11px;
-        padding: 5px 10px;
-        gap: 8px;
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      #preview-bar button {
+        font-size: 11px;
+        padding: 4px 8px;
       }
     }
   </style>
 </head>
 <body>
-  <div id="rotate-hint">📱 建議橫向螢幕遊玩 (Rotate phone to Landscape)</div>
+  <div id="rotate-hint">📱 請橫放手機遊玩 (Rotate phone to Landscape)</div>
+  <div id="toast"></div>
 
   <div id="game-wrapper">
     <canvas id="gameCanvas"></canvas>
   </div>
 
   <div id="preview-bar">
-    <span class="badge">v0.1 畫面預覽</span>
-    <span>Visual-Only Preview（未開放操作）</span>
-    <button id="toggleTouchBtn">手機按鍵：自動</button>
+    <span class="badge">v0.2 畫面+音效預覽</span>
+    <button id="toggleTouchBtn">手機按鍵</button>
+    <button id="toggleAudioBtn" class="audio-btn">♪ 音樂：點擊開啟</button>
+    <button id="testSfxBtn" class="audio-btn">🔔 音效試聽</button>
+    <button id="fullscreenBtn" class="fs-btn">⛶ 全螢幕橫向</button>
   </div>
 
   <script>
     // =========================================================================
-    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v0.1 Visual-Only Preview
+    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v0.2 Visual & Audio Preview
     // Fixed logical resolution: 1280 x 720 (16:9) with crisp HiDPI scaling
     // =========================================================================
 
-    const VERSION = "v0.1";
+    const VERSION = "v0.2";
     const LOGICAL_W = 1280;
     const LOGICAL_H = 720;
 
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
     const toggleTouchBtn = document.getElementById("toggleTouchBtn");
+    const toggleAudioBtn = document.getElementById("toggleAudioBtn");
+    const testSfxBtn = document.getElementById("testSfxBtn");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+    const toastEl = document.getElementById("toast");
 
-    // Touch UI preview state: auto-enable on touch devices, toggleable on PC
-    const isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
-    let showTouchControls = isTouchDevice;
+    // Toast helper
+    let toastTimer = null;
+    function showToast(msg, duration = 2200) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), duration);
+    }
+
+    // Robust mobile/touch detection
+    function detectTouchDevice() {
+      const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      const hasTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+      const mobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+      return coarse || hasTouch || mobileUA;
+    }
+
+    let showTouchControls = detectTouchDevice();
 
     function updateTouchBtnLabel() {
-      toggleTouchBtn.textContent = showTouchControls ? "手機按鍵：顯示中" : "手機按鍵：隱藏中";
+      toggleTouchBtn.textContent = showTouchControls ? "📱 手機按鍵：開" : "📱 手機按鍵：關";
     }
     updateTouchBtnLabel();
 
     toggleTouchBtn.addEventListener("click", () => {
       showTouchControls = !showTouchControls;
       updateTouchBtnLabel();
+    });
+
+    // Fullscreen + Landscape Orientation Lock (Android supported; iOS graceful notice)
+    fullscreenBtn.addEventListener("click", async () => {
+      const el = document.documentElement;
+      try {
+        if (!document.fullscreenElement && el.requestFullscreen) {
+          await el.requestFullscreen();
+          if (screen.orientation && screen.orientation.lock) {
+            try {
+              await screen.orientation.lock("landscape");
+              showToast("已切換全螢幕橫向模式！");
+            } catch (e) {
+              showToast("已進入全螢幕（請手動橫放手機）");
+            }
+          } else {
+            showToast("已進入全螢幕模式");
+          }
+        } else if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+          showToast("已離開全螢幕");
+        } else {
+          showToast("iPhone 瀏覽器不支援自動橫向，請直接橫放手機 📱", 3000);
+        }
+      } catch (err) {
+        showToast("請直接將手機橫放以獲得最佳畫面 📱", 2800);
+      }
     });
 
     // Responsive canvas sizing while preserving exact 16:9 aspect ratio
@@ -176,7 +275,225 @@
     }
 
     window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 150));
     resizeCanvas();
+
+    // =========================================================================
+    // WEB AUDIO ENGINE (Retro Upbeat HK Arcade BGM + Kitchen SFX)
+    // =========================================================================
+
+    let audioCtx = null;
+    let masterGain = null;
+    let isAudioOn = false;
+    let bgmTimer = null;
+    let bgmStep = 0;
+
+    // Catchy upbeat 80s/90s HK arcade-style pentatonic melody (Hz, 0 = rest)
+    const MELODY = [
+      523.25, 0, 659.25, 587.33, 659.25, 783.99, 0, 659.25,
+      880.00, 783.99, 659.25, 587.33, 523.25, 0, 587.33, 0,
+      659.25, 0, 783.99, 659.25, 880.00, 1046.50, 0, 880.00,
+      783.99, 659.25, 587.33, 659.25, 523.25, 0, 0, 0
+    ];
+
+    const BASS = [
+      130.81, 0, 196.00, 0, 146.83, 0, 196.00, 0,
+      174.61, 0, 130.81, 0, 196.00, 0, 146.83, 0,
+      130.81, 0, 196.00, 0, 164.81, 0, 220.00, 0,
+      174.61, 0, 196.00, 0, 130.81, 196.00, 130.81, 0
+    ];
+
+    function initAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return false;
+        audioCtx = new AudioContextClass();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.32;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return true;
+    }
+
+    function playTone(freq, type, duration, volume, startTimeOffset = 0, filterFreq = 2600) {
+      if (!audioCtx || !masterGain || freq <= 0) return;
+      const now = audioCtx.currentTime + startTimeOffset;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(filterFreq, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playNoise(duration, volume, filterType = "highpass", filterFreq = 2400, startTimeOffset = 0) {
+      if (!audioCtx || !masterGain) return;
+      const now = audioCtx.currentTime + startTimeOffset;
+      const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(filterFreq, now);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+
+      noise.start(now);
+      noise.stop(now + duration + 0.02);
+    }
+
+    function tickBGM() {
+      if (!isAudioOn || !audioCtx || audioCtx.state !== "running") return;
+
+      const idx = bgmStep % MELODY.length;
+      const melFreq = MELODY[idx];
+      const bassFreq = BASS[idx];
+
+      if (melFreq > 0) {
+        playTone(melFreq, "square", 0.14, 0.14, 0, 1800);
+        playTone(melFreq * 0.5, "triangle", 0.14, 0.09, 0, 1400);
+      }
+      if (bassFreq > 0) {
+        playTone(bassFreq, "triangle", 0.17, 0.24, 0, 800);
+      }
+      // Crisp arcade hi-hat rhythm
+      if (idx % 2 === 1) {
+        playNoise(0.035, 0.06, "highpass", 6500);
+      }
+      bgmStep++;
+    }
+
+    function setAudioEnabled(enable) {
+      if (enable) {
+        if (!initAudioContext()) {
+          showToast("此瀏覽器不支援音效");
+          return;
+        }
+        isAudioOn = true;
+        if (masterGain) masterGain.gain.setValueAtTime(0.32, audioCtx.currentTime);
+        if (!bgmTimer) {
+          bgmTimer = setInterval(tickBGM, 165);
+        }
+        toggleAudioBtn.textContent = "♪ 音樂：開啟中";
+      } else {
+        isAudioOn = false;
+        if (bgmTimer) {
+          clearInterval(bgmTimer);
+          bgmTimer = null;
+        }
+        toggleAudioBtn.textContent = "♪ 音樂：已靜音";
+      }
+    }
+
+    toggleAudioBtn.addEventListener("click", () => {
+      setAudioEnabled(!isAudioOn);
+      showToast(isAudioOn ? "♪ 背景音樂已開啟" : "🔇 已靜音");
+    });
+
+    // --- 5 Kitchen Sound Effects ---
+    const SFX_LIST = [
+      {
+        name: "🔔 落單鈴 (Order Bell)",
+        play: () => {
+          playTone(1318.5, "sine", 0.45, 0.42, 0, 6000);
+          playTone(2637.0, "triangle", 0.35, 0.2, 0.01, 6000);
+        }
+      },
+      {
+        name: "🔪 切菜聲 (Chop)",
+        play: () => {
+          playNoise(0.06, 0.35, "bandpass", 1500, 0);
+          playTone(160, "triangle", 0.05, 0.3, 0, 600);
+          playNoise(0.06, 0.35, "bandpass", 1600, 0.11);
+          playTone(170, "triangle", 0.05, 0.3, 0.11, 600);
+        }
+      },
+      {
+        name: "🍳 鑊氣滋滋 (Wok Sizzle)",
+        play: () => {
+          playNoise(0.55, 0.28, "bandpass", 3200, 0);
+          playNoise(0.45, 0.18, "highpass", 4800, 0.05);
+        }
+      },
+      {
+        name: "💰 收銀機 (Cash Register)",
+        play: () => {
+          playTone(987.77, "square", 0.12, 0.22, 0, 3500);
+          playTone(1318.51, "sine", 0.42, 0.4, 0.09, 5000);
+          playTone(2637.02, "sine", 0.32, 0.18, 0.09, 6000);
+        }
+      },
+      {
+        name: "🔥 火警警報 (Fire Alarm)",
+        play: () => {
+          playTone(880, "sawtooth", 0.14, 0.25, 0, 2200);
+          playTone(620, "sawtooth", 0.14, 0.25, 0.16, 2200);
+          playTone(880, "sawtooth", 0.14, 0.25, 0.32, 2200);
+        }
+      }
+    ];
+
+    let sfxIndex = 0;
+    testSfxBtn.addEventListener("click", () => {
+      initAudioContext();
+      if (masterGain && audioCtx) {
+        masterGain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+      }
+      const sfx = SFX_LIST[sfxIndex];
+      sfx.play();
+      showToast("試聽：" + sfx.name, 1600);
+      sfxIndex = (sfxIndex + 1) % SFX_LIST.length;
+    });
+
+    // Canvas pointer interaction (top-right ♪ Mute/Unmute HUD button)
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const lx = (e.clientX - rect.left) * (LOGICAL_W / rect.width);
+      const ly = (e.clientY - rect.top) * (LOGICAL_H / rect.height);
+
+      // Top-right Audio HUD button hit area (x: 1214..1262, y: 16..64)
+      if (lx >= 1210 && lx <= 1266 && ly >= 12 && ly <= 70) {
+        setAudioEnabled(!isAudioOn);
+        showToast(isAudioOn ? "♪ 音效已開啟" : "🔇 音效已靜音");
+        return;
+      }
+
+      // First tap anywhere on canvas unlocks & starts audio if not yet started
+      if (!audioCtx) {
+        setAudioEnabled(true);
+        showToast("♪ 背景音樂已開啟（可點右上角 ♪ 靜音）", 2400);
+      }
+    });
 
     // =========================================================================
     // DRAWING HELPERS (2.5D Cartoon / Vector Style)
@@ -219,12 +536,9 @@
       const bx = x - w / 2;
       const by = y - h;
 
-      // Drop shadow
       roundRect(bx + 2, by + 3, w, h, 8, "rgba(0,0,0,0.25)");
-      // Bubble box
       roundRect(bx, by, w, h, 8, bg, border, 2.5);
 
-      // Pointer triangle
       ctx.beginPath();
       ctx.moveTo(x - 6, by + h - 1);
       ctx.lineTo(x + 6, by + h - 1);
@@ -236,7 +550,6 @@
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Cover top seam of triangle
       ctx.fillStyle = bg;
       ctx.fillRect(x - 5, by + h - 3, 10, 4);
 
@@ -252,7 +565,6 @@
       const innerW = Math.max(0, (w - 4) * Math.min(1, Math.max(0, ratio)));
       if (innerW > 0) {
         roundRect(x + 2, y + 2, innerW, h - 4, (h - 4) / 2, color);
-        // Gloss highlight
         ctx.fillStyle = "rgba(255,255,255,0.28)";
         ctx.fillRect(x + 4, y + 3, Math.max(0, innerW - 4), (h - 4) * 0.35);
       }
@@ -312,7 +624,6 @@
       ctx.translate(x, y);
       ctx.scale(scale, scale);
 
-      // Base bun
       ctx.beginPath();
       ctx.ellipse(0, 3, 16, 12, 0, 0, Math.PI * 2);
       ctx.fillStyle = "#e69b3a";
@@ -321,12 +632,10 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Butter slice sticking out
       if (withButter) {
         roundRect(-14, 1, 28, 6, 2, "#fff176", "#8c6d1f", 1.8);
       }
 
-      // Crispy golden dome
       ctx.beginPath();
       ctx.ellipse(0, -2, 15, 10, 0, 0, Math.PI * 2);
       ctx.fillStyle = "#f5b841";
@@ -335,7 +644,6 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Diamond pineapple crust pattern
       ctx.strokeStyle = "#c4741d";
       ctx.lineWidth = 1.3;
       ctx.beginPath();
@@ -345,7 +653,6 @@
       ctx.moveTo(2, -9); ctx.lineTo(-10, 2);
       ctx.stroke();
 
-      // Gloss highlight
       ctx.fillStyle = "rgba(255,255,255,0.4)";
       ctx.beginPath();
       ctx.ellipse(-5, -6, 4, 2, -0.3, 0, Math.PI * 2);
@@ -361,7 +668,6 @@
 
       drawShadow(0, 14, 12, 5, 0.22);
 
-      // Tall glass body
       ctx.beginPath();
       ctx.moveTo(-10, -14);
       ctx.lineTo(10, -14);
@@ -374,15 +680,12 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Tea gradient top
       ctx.fillStyle = "#d97a29";
       ctx.fillRect(-8, -11, 16, 12);
 
-      // Ice cubes
       roundRect(-6, -10, 6, 6, 1.5, "rgba(235, 248, 255, 0.75)", "#a8d4e6", 1);
       roundRect(1, -8, 6, 6, 1.5, "rgba(235, 248, 255, 0.75)", "#a8d4e6", 1);
 
-      // Lemon slice inside
       ctx.beginPath();
       ctx.arc(-2, 3, 5.5, 0, Math.PI * 2);
       ctx.fillStyle = "#ffeb3b";
@@ -391,7 +694,6 @@
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Straw
       ctx.strokeStyle = "#e53935";
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -400,7 +702,6 @@
       ctx.lineTo(13, -24);
       ctx.stroke();
 
-      // Glass rim
       ctx.beginPath();
       ctx.ellipse(0, -14, 10, 3, 0, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255,255,255,0.45)";
@@ -419,7 +720,6 @@
 
       drawShadow(0, 6, 18, 14, 0.25);
 
-      // Classic HK rooster/ceramic bowl
       ctx.beginPath();
       ctx.arc(0, 0, 17, 0, Math.PI * 2);
       ctx.fillStyle = "#f7f3e8";
@@ -428,13 +728,11 @@
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Rich satay broth
       ctx.beginPath();
       ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
       ctx.fillStyle = "#c97428";
       ctx.fill();
 
-      // Curly noodles
       ctx.strokeStyle = "#ffe082";
       ctx.lineWidth = 2.4;
       for (let i = -6; i <= 6; i += 4) {
@@ -445,7 +743,6 @@
         ctx.stroke();
       }
 
-      // Satay beef slices
       ctx.fillStyle = "#6d371b";
       ctx.beginPath();
       ctx.ellipse(-4, -4, 5, 3, 0.3, 0, Math.PI * 2);
@@ -453,7 +750,6 @@
       ctx.ellipse(-2, 5, 4.5, 2.8, 0.1, 0, Math.PI * 2);
       ctx.fill();
 
-      // Scallion flecks
       ctx.fillStyle = "#43a047";
       ctx.fillRect(-2, -1, 3, 3);
       ctx.fillRect(3, -5, 3, 3);
@@ -467,12 +763,10 @@
       ctx.translate(x, y);
       ctx.scale(scale, scale);
 
-      // Golden fried toast
       roundRect(-13, -11, 26, 22, 4, "#d4882a", "#4a2a0b", 2);
       roundRect(-10, -8, 20, 16, 2, "#e8a846");
-      // Melting butter pat on top
       roundRect(-5, -5, 10, 10, 2, "#fff176", "#a6851c", 1.5);
-      // Syrup drizzle
+
       ctx.strokeStyle = "#7a3b0e";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -488,7 +782,7 @@
     // =========================================================================
 
     function drawFloors() {
-      // --- LEFT: KITCHEN FLOOR (Industrial grey non-slip tiles) ---
+      // --- LEFT: KITCHEN FLOOR ---
       const kx = 0, ky = 92, kw = 640, kh = LOGICAL_H - 92;
       ctx.fillStyle = "#aeb5ba";
       ctx.fillRect(kx, ky, kw, kh);
@@ -504,7 +798,7 @@
         }
       }
 
-      // --- RIGHT: DINING HALL FLOOR (Iconic HK Green & White Mosaic Tiles) ---
+      // --- RIGHT: DINING HALL FLOOR (Green & White Mosaic Tiles) ---
       const dx = 640, dy = 92, dw = LOGICAL_W - 640, dh = LOGICAL_H - 92;
       ctx.fillStyle = "#f2f5f0";
       ctx.fillRect(dx, dy, dw, dh);
@@ -534,7 +828,6 @@
     // =========================================================================
 
     function drawSteelCounter(x, y, w, h, label = "") {
-      // 2.5D front face (depth)
       const depth = 22;
       ctx.fillStyle = "#6e7880";
       ctx.fillRect(x, y + h - depth, w, depth);
@@ -542,7 +835,6 @@
       ctx.lineWidth = 2.5;
       ctx.strokeRect(x, y + h - depth, w, depth);
 
-      // Cabinet door lines on front face
       ctx.strokeStyle = "#4b5359";
       ctx.lineWidth = 1.5;
       const doors = Math.max(1, Math.floor(w / 64));
@@ -554,7 +846,6 @@
         ctx.stroke();
       }
 
-      // Stainless steel top surface
       const topGrad = ctx.createLinearGradient(x, y, x, y + h - depth);
       topGrad.addColorStop(0, "#e2e7eb");
       topGrad.addColorStop(1, "#c2cbd1");
@@ -564,7 +855,6 @@
       ctx.lineWidth = 2.5;
       ctx.strokeRect(x, y, w, h - depth);
 
-      // Subtle metallic sheen
       ctx.fillStyle = "rgba(255,255,255,0.35)";
       ctx.fillRect(x + 4, y + 3, w - 8, 5);
 
@@ -576,18 +866,19 @@
       }
     }
 
+    // v0.2: Enlarged crate & crisp 18px bold label for clear readability
     function drawIngredientCrate(x, y, w, h, label, type) {
       // Wooden crate box
       roundRect(x, y, w, h, 6, "#b87a3d", "#4a2c10", 2.5);
-      roundRect(x + 5, y + 5, w - 10, h - 22, 4, "#8c5726", "#5c3614", 1.5);
+      roundRect(x + 5, y + 5, w - 10, h - 30, 4, "#8c5726", "#5c3614", 1.5);
 
-      // Items inside
+      // Items inside top compartment
       if (type === "bun") {
-        drawPineappleBun(x + 26, y + 22, 0.72, false);
-        drawPineappleBun(x + 52, y + 22, 0.72, false);
-        drawPineappleBun(x + 39, y + 36, 0.72, false);
+        drawPineappleBun(x + 28, y + 20, 0.68, false);
+        drawPineappleBun(x + 60, y + 20, 0.68, false);
+        drawPineappleBun(x + 44, y + 32, 0.68, false);
       } else if (type === "lemon") {
-        const coords = [[24, 22], [44, 20], [56, 30], [32, 34]];
+        const coords = [[26, 20], [46, 18], [62, 26], [36, 31]];
         coords.forEach(([lx, ly]) => {
           ctx.beginPath();
           ctx.ellipse(x + lx, y + ly, 9, 6.5, 0.3, 0, Math.PI * 2);
@@ -598,34 +889,33 @@
           ctx.stroke();
         });
       } else if (type === "butter") {
-        roundRect(x + 16, y + 14, 46, 22, 3, "#fff59d", "#a6851c", 2);
+        roundRect(x + 18, y + 12, 52, 24, 4, "#fff59d", "#a6851c", 2);
         ctx.fillStyle = "#c62828";
-        ctx.fillRect(x + 22, y + 20, 34, 8);
+        ctx.fillRect(x + 25, y + 19, 38, 9);
       }
 
-      // Label strip
-      roundRect(x + 6, y + h - 20, w - 12, 16, 3, "#f7e6c4", "#4a2c10", 1.5);
-      ctx.fillStyle = "#2b190a";
-      ctx.font = '900 12px "PingFang HK", "Microsoft JhengHei", sans-serif';
+      // Large, high-contrast label strip
+      roundRect(x + 4, y + h - 27, w - 8, 24, 4, "#fff3d6", "#4a2c10", 1.8);
+      ctx.fillStyle = "#1f1106";
+      ctx.font = '900 18px "PingFang HK", "Microsoft JhengHei", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(label, x + w / 2, y + h - 12);
+      ctx.fillText(label, x + w / 2, y + h - 14);
     }
 
     function drawKitchenFurniture(t) {
-      // --- TOP COUNTER ROW (x: 20 to 610, y: 112) ---
-      drawSteelCounter(20, 112, 595, 96);
+      // --- TOP COUNTER ROW (x: 20 to 615, y: 112) ---
+      drawSteelCounter(20, 112, 595, 100);
 
       // 1. Chopping board + sliced lemon (top-left)
-      roundRect(38, 124, 96, 52, 6, "#d49a59", "#5c3614", 2.2);
+      roundRect(34, 124, 94, 54, 6, "#d49a59", "#5c3614", 2.2);
       ctx.fillStyle = "#5c3614";
       ctx.beginPath();
-      ctx.arc(48, 150, 4, 0, Math.PI * 2);
+      ctx.arc(44, 151, 4, 0, Math.PI * 2);
       ctx.fill();
-      // Lemon slices
       for (let i = 0; i < 2; i++) {
-        const lx = 86 + i * 24;
-        const ly = 148 + (i % 2) * 5;
+        const lx = 82 + i * 24;
+        const ly = 149 + (i % 2) * 5;
         ctx.beginPath();
         ctx.arc(lx, ly, 12, 0, Math.PI * 2);
         ctx.fillStyle = "#ffeb3b";
@@ -640,79 +930,72 @@
       }
 
       // 2. Sink & Clean Plates Stack
-      roundRect(156, 120, 118, 60, 6, "#9aa5ad", "#2b3036", 2.2);
-      roundRect(164, 127, 54, 46, 4, "#7a868f", "#3a434a", 1.8);
-      // Faucet
+      roundRect(142, 120, 118, 62, 6, "#9aa5ad", "#2b3036", 2.2);
+      roundRect(150, 127, 54, 48, 4, "#7a868f", "#3a434a", 1.8);
       ctx.strokeStyle = "#e8eef2";
       ctx.lineWidth = 5;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(191, 118);
-      ctx.lineTo(191, 134);
+      ctx.moveTo(177, 118);
+      ctx.lineTo(177, 134);
       ctx.stroke();
       ctx.strokeStyle = "#2b3036";
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(188, 116, 6, 18);
-      // Stack of clean plates
+      ctx.strokeRect(174, 116, 6, 18);
       for (let i = 0; i < 3; i++) {
-        drawPlate(244, 154 - i * 4, 17, false);
+        drawPlate(230, 155 - i * 4, 17, false);
       }
 
-      // 3. Ingredient Crates (菠蘿包, 檸檬, 牛油)
-      drawIngredientCrate(290, 116, 78, 68, "菠蘿包", "bun");
-      drawIngredientCrate(376, 116, 78, 68, "檸檬", "lemon");
-      drawIngredientCrate(462, 116, 78, 68, "牛油", "butter");
+      // 3. Enlarged Ingredient Crates (菠蘿包, 檸檬, 牛油)
+      drawIngredientCrate(270, 114, 88, 74, "菠蘿包", "bun");
+      drawIngredientCrate(364, 114, 88, 74, "檸檬", "lemon");
+      drawIngredientCrate(458, 114, 88, 74, "牛油", "butter");
 
       // 4. HK Milk Tea Station (茶煲)
-      roundRect(548, 122, 56, 56, 6, "#454f57", "#1e2429", 2);
-      // Blue gas ring glow
+      roundRect(553, 122, 54, 58, 6, "#454f57", "#1e2429", 2);
       ctx.strokeStyle = "#4fc3f7";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(576, 150, 18, 0, Math.PI * 2);
+      ctx.arc(580, 151, 18, 0, Math.PI * 2);
       ctx.stroke();
-      // Stainless tea kettle
       ctx.beginPath();
-      ctx.arc(576, 148, 16, 0, Math.PI * 2);
+      ctx.arc(580, 149, 16, 0, Math.PI * 2);
       ctx.fillStyle = "#cfd8dc";
       ctx.fill();
       ctx.strokeStyle = "#263238";
       ctx.lineWidth = 2;
       ctx.stroke();
-      // Kettle lid
       ctx.beginPath();
-      ctx.arc(576, 148, 6, 0, Math.PI * 2);
+      ctx.arc(580, 149, 6, 0, Math.PI * 2);
       ctx.fillStyle = "#37474f";
       ctx.fill();
-      // Animated steam from tea kettle
-      drawSteam(576, 134, t, 1.0);
+      drawSteam(580, 134, t, 1.0);
 
-      // --- LEFT WALL COUNTER (x: 20, y: 208 to 540) ---
-      drawSteelCounter(20, 212, 86, 330);
+      // --- LEFT WALL COUNTER ---
+      drawSteelCounter(20, 216, 86, 326);
 
       // Extra chopping board on left counter
-      roundRect(32, 238, 62, 74, 6, "#d49a59", "#5c3614", 2.2);
-      // Knife
+      roundRect(32, 240, 62, 74, 6, "#d49a59", "#5c3614", 2.2);
       ctx.fillStyle = "#eceff1";
       ctx.strokeStyle = "#263238";
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(46, 250);
-      ctx.lineTo(78, 250);
-      ctx.lineTo(74, 266);
-      ctx.lineTo(46, 266);
+      ctx.moveTo(46, 252);
+      ctx.lineTo(78, 252);
+      ctx.lineTo(74, 268);
+      ctx.lineTo(46, 268);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      roundRect(36, 252, 12, 12, 2, "#3e2723");
+      roundRect(36, 254, 12, 12, 2, "#3e2723");
 
       // Toaster / Oven box
-      roundRect(30, 336, 66, 66, 6, "#d7ccc8", "#3e2723", 2.2);
-      roundRect(38, 344, 50, 28, 4, "#ff8a65", "#4e342e", 1.8);
-      ctx.fillStyle = "#fff";
-      ctx.font = '800 11px "PingFang HK", sans-serif';
+      roundRect(30, 338, 66, 66, 6, "#d7ccc8", "#3e2723", 2.2);
+      roundRect(38, 346, 50, 28, 4, "#ff8a65", "#4e342e", 1.8);
+      ctx.fillStyle = "#2b1d14";
+      ctx.font = '900 13px "PingFang HK", sans-serif';
       ctx.textAlign = "center";
-      ctx.fillText("焗爐", 63, 391);
+      ctx.fillText("焗爐", 63, 392);
 
       // Clean Cup Stack
       for (let i = 0; i < 3; i++) {
@@ -725,12 +1008,11 @@
         ctx.stroke();
       }
 
-      // --- BOTTOM STOVE & WOK ROW (x: 190 to 560, y: 584) ---
+      // --- BOTTOM STOVE & WOK ROW ---
       drawSteelCounter(188, 586, 372, 114);
 
       // Stove 1: Boiling Noodles Pot (公仔麵)
       roundRect(210, 598, 108, 76, 8, "#37474f", "#1c2428", 2.5);
-      // Pot body
       ctx.beginPath();
       ctx.arc(264, 636, 32, 0, Math.PI * 2);
       ctx.fillStyle = "#263238";
@@ -738,16 +1020,13 @@
       ctx.strokeStyle = "#111";
       ctx.lineWidth = 2.5;
       ctx.stroke();
-      // Noodles inside pot
       drawSatayNoodles(264, 636, 1.35);
       drawSteam(264, 614, t + 1.5, 1.15);
-      // Progress bar above pot
       drawProgressBar(222, 576, 84, 12, 0.72, "#66bb6a");
       drawSpeechBubble(264, 568, "公仔麵", "#fff9e6", "#2b1d14", "#2b1d14", 13);
 
       // Stove 2: Wok on Fire! (火警！燶咗！)
       roundRect(344, 598, 108, 76, 8, "#37474f", "#1c2428", 2.5);
-      // Wok handle
       ctx.strokeStyle = "#212121";
       ctx.lineWidth = 9;
       ctx.lineCap = "round";
@@ -755,7 +1034,6 @@
       ctx.moveTo(398, 636);
       ctx.lineTo(352, 608);
       ctx.stroke();
-      // Wok body
       ctx.beginPath();
       ctx.arc(398, 636, 32, 0, Math.PI * 2);
       ctx.fillStyle = "#1c1c1c";
@@ -763,15 +1041,13 @@
       ctx.strokeStyle = "#000";
       ctx.lineWidth = 2.5;
       ctx.stroke();
-      // Animated fire inside wok
       drawWokFire(398, 636, t);
-      // Warning bar & flashing alert
       const warnPulse = 0.5 + 0.5 * Math.sin(t * 9);
       drawProgressBar(356, 576, 84, 12, 0.92, warnPulse > 0.5 ? "#ef5350" : "#ff9800");
       drawSpeechBubble(365, 566, "燶咗！", "#fff3e0", "#c62828", "#c62828", 14);
       drawSpeechBubble(432, 542 + Math.sin(t * 10) * 2, "火警！", "#ffebee", "#b71c1c", "#b71c1c", 15);
 
-      // Fire Extinguisher (滅火筒) next to stove
+      // Fire Extinguisher (滅火筒)
       drawFireExtinguisher(504, 634);
     }
 
@@ -796,7 +1072,6 @@
       const flicker = Math.sin(t * 18) * 4;
       const flicker2 = Math.cos(t * 23) * 3;
 
-      // Outer red-orange flame
       ctx.fillStyle = "#ff5722";
       ctx.beginPath();
       ctx.moveTo(x - 24, y + 6);
@@ -806,7 +1081,6 @@
       ctx.quadraticCurveTo(x, y + 18, x - 24, y + 6);
       ctx.fill();
 
-      // Middle orange-yellow flame
       ctx.fillStyle = "#ffab00";
       ctx.beginPath();
       ctx.moveTo(x - 16, y + 4);
@@ -815,7 +1089,6 @@
       ctx.quadraticCurveTo(x, y + 12, x - 16, y + 4);
       ctx.fill();
 
-      // Inner hot yellow core
       ctx.fillStyle = "#fff59d";
       ctx.beginPath();
       ctx.arc(x, y - 2, 9 + flicker * 0.3, 0, Math.PI * 2);
@@ -827,12 +1100,9 @@
     function drawFireExtinguisher(x, y) {
       ctx.save();
       drawShadow(x, y + 26, 18, 8, 0.3);
-      // Red cylinder
       roundRect(x - 16, y - 24, 32, 50, 12, "#d32f2f", "#2b1010", 2.5);
-      // Gloss stripe
       ctx.fillStyle = "rgba(255,255,255,0.28)";
       ctx.fillRect(x - 10, y - 18, 5, 36);
-      // Top valve & handle
       roundRect(x - 6, y - 32, 12, 10, 2, "#37474f", "#111", 2);
       ctx.strokeStyle = "#111";
       ctx.lineWidth = 3.5;
@@ -840,7 +1110,6 @@
       ctx.moveTo(x - 6, y - 30);
       ctx.lineTo(x + 14, y - 36);
       ctx.stroke();
-      // Label
       roundRect(x - 12, y - 6, 24, 24, 3, "#fff8e1", "#2b1010", 1.5);
       ctx.fillStyle = "#b71c1c";
       ctx.font = '900 10px "PingFang HK", sans-serif';
@@ -857,39 +1126,28 @@
     function drawServingPass(t) {
       const px = 636, py = 112, pw = 76, ph = 524;
 
-      // Wooden counter base
       roundRect(px, py, pw, ph, 6, "#b87333", "#3e220d", 3);
-      // Inner glossy tabletop
       roundRect(px + 6, py + 6, pw - 12, ph - 12, 4, "#d4944e");
 
-      // Divider glass frame
       ctx.fillStyle = "#4e342e";
       ctx.fillRect(px - 6, py, 8, ph);
 
-      // Label at top of pass
       roundRect(px + 6, py + 12, pw - 12, 26, 4, "#3e220d");
       ctx.fillStyle = "#ffe082";
-      ctx.font = '900 13px "PingFang HK", sans-serif';
+      ctx.font = '900 14px "PingFang HK", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("出餐位", px + pw / 2, py + 25);
 
-      // Dishes waiting on the pass!
-      // 1. Pineapple Bun w/ Butter
       drawPlate(px + 38, 210, 22);
       drawPineappleBun(px + 38, 208, 1.0, true);
 
-      // 2. French Toast
       drawPlate(px + 38, 324, 22);
       drawFrenchToast(px + 38, 322, 1.0);
 
-      // 3. Iced Lemon Tea
       drawIcedLemonTea(px + 38, 434, 1.05);
-
-      // 4. Satay Beef Noodles
       drawSatayNoodles(px + 38, 540, 1.15);
 
-      // Floating score popups (animated bob)
       const bob = Math.sin(t * 4) * 4;
       ctx.save();
       ctx.font = '900 22px "PingFang HK", sans-serif';
@@ -906,7 +1164,6 @@
       ctx.fillText("GOOD!", px + 38, 286 - bob);
       ctx.restore();
 
-      // Classic round Cha Chaan Teng bar stools along the right side of the pass
       const stoolY = [220, 310, 400, 490, 580];
       stoolY.forEach((sy, idx) => {
         drawShadow(px + pw + 24, sy + 6, 18, 16, 0.25);
@@ -917,7 +1174,6 @@
         ctx.strokeStyle = "#2b1d14";
         ctx.lineWidth = 2.5;
         ctx.stroke();
-        // Cushion highlight
         ctx.beginPath();
         ctx.arc(px + pw + 20, sy - 4, 6, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(255,255,255,0.25)";
@@ -932,28 +1188,20 @@
     function drawBooth(x, y, customerTop, customerBottom, patienceRatio, dishType) {
       const bw = 204, bh = 166;
 
-      // Top bench backrest (Classic HK dark green vinyl)
       roundRect(x, y, bw, 22, 5, "#2b6e4f", "#173d2b", 2.5);
-      // Top seat cushion
       roundRect(x + 4, y + 20, bw - 8, 28, 3, "#3c8c67", "#173d2b", 2);
 
-      // Bottom seat cushion
       roundRect(x + 4, y + bh - 48, bw - 8, 28, 3, "#3c8c67", "#173d2b", 2);
-      // Bottom bench backrest
       roundRect(x, y + bh - 22, bw, 22, 5, "#2b6e4f", "#173d2b", 2.5);
 
-      // Customers sitting in booth
       if (customerTop) drawCustomer(x + 74, y + 36, customerTop.shirt, customerTop.hair, false);
       if (customerBottom) drawCustomer(x + 136, y + bh - 34, customerBottom.shirt, customerBottom.hair, true);
 
-      // Laminate Cha Chaan Teng table in the middle
       roundRect(x + 8, y + 48, bw - 16, 70, 6, "#d9ebd8", "#3e5746", 2.5);
-      // Metal table edge sheen
       ctx.strokeStyle = "rgba(255,255,255,0.5)";
       ctx.lineWidth = 2;
       ctx.strokeRect(x + 12, y + 52, bw - 24, 62);
 
-      // Condiments holder (toothpicks / soy sauce) on right edge
       ctx.beginPath();
       ctx.arc(x + bw - 24, y + 72, 6, 0, Math.PI * 2);
       ctx.fillStyle = "#5d4037";
@@ -963,7 +1211,6 @@
       ctx.fillStyle = "#c62828";
       ctx.fill();
 
-      // Dish on table
       if (dishType === "bun") {
         drawPlate(x + 76, y + 83, 18);
         drawPineappleBun(x + 76, y + 81, 0.85, true);
@@ -975,16 +1222,13 @@
         drawFrenchToast(x + 92, y + 81, 0.85);
       }
 
-      // Patience bar above booth
       const barColor = patienceRatio > 0.55 ? "#66bb6a" : (patienceRatio > 0.3 ? "#ffb74d" : "#ef5350");
       drawProgressBar(x + 42, y - 10, 120, 11, patienceRatio, barColor);
     }
 
     function drawCustomer(x, y, shirtColor, hairColor, facingUp) {
       ctx.save();
-      // Shoulders
       roundRect(x - 20, y - 8, 40, 22, 10, shirtColor, "#211915", 2.2);
-      // Head
       ctx.beginPath();
       ctx.arc(x, y - 10, 16, 0, Math.PI * 2);
       ctx.fillStyle = "#ffdbac";
@@ -994,20 +1238,17 @@
       ctx.stroke();
 
       if (facingUp) {
-        // Back of head (hair)
         ctx.beginPath();
         ctx.arc(x, y - 10, 16, 0, Math.PI * 2);
         ctx.fillStyle = hairColor;
         ctx.fill();
         ctx.stroke();
       } else {
-        // Hair fringe
         ctx.beginPath();
         ctx.arc(x, y - 14, 15, Math.PI, Math.PI * 2);
         ctx.fillStyle = hairColor;
         ctx.fill();
         ctx.stroke();
-        // Eyes & smile
         ctx.fillStyle = "#1f1916";
         ctx.beginPath();
         ctx.arc(x - 5, y - 9, 2, 0, Math.PI * 2);
@@ -1023,7 +1264,6 @@
     }
 
     function drawDiningHall(t) {
-      // Vintage Neon Sign on top-right wall ("冰室")
       const neonGlow = 0.8 + 0.2 * Math.sin(t * 5);
       ctx.save();
       roundRect(1082, 106, 174, 42, 8, "#1e1624", "#ff4081", 2.5);
@@ -1036,7 +1276,6 @@
       ctx.fillText("懷舊香港冰室", 1169, 128);
       ctx.restore();
 
-      // 3 Cha Chaan Teng Booths along the right wall
       drawBooth(
         1056, 166,
         { shirt: "#5c9ce6", hair: "#211d1a" },
@@ -1068,7 +1307,6 @@
       ctx.save();
       ctx.translate(x, y + bob);
 
-      // Dash dust trail behind chef
       for (let i = 0; i < 3; i++) {
         const dx = -44 - i * 16;
         const dy = 28 + Math.sin(t * 8 + i) * 4;
@@ -1080,15 +1318,12 @@
 
       drawShadow(0, 34 - bob, 26, 11, 0.28);
 
-      // Legs
       roundRect(-14, 16, 11, 18, 4, "#2c343b", "#111", 2);
       roundRect(4, 14, 11, 18, 4, "#2c343b", "#111", 2);
 
-      // Body (White chef tee + apron)
       roundRect(-22, -16, 44, 38, 12, "#ffffff", "#211915", 2.6);
       roundRect(-16, -4, 32, 26, 5, "#f5f5f5", "#616161", 1.8);
 
-      // Head
       ctx.beginPath();
       ctx.arc(0, -30, 20, 0, Math.PI * 2);
       ctx.fillStyle = "#ffdbac";
@@ -1097,13 +1332,11 @@
       ctx.lineWidth = 2.6;
       ctx.stroke();
 
-      // Hair
       ctx.beginPath();
       ctx.arc(0, -35, 19, Math.PI * 0.95, Math.PI * 2.05);
       ctx.fillStyle = "#1f1b18";
       ctx.fill();
 
-      // Iconic Red Chef Headband + fluttering tails
       roundRect(-20, -41, 40, 8, 3, "#d32f2f", "#211915", 2);
       ctx.strokeStyle = "#d32f2f";
       ctx.lineWidth = 4.5;
@@ -1113,7 +1346,6 @@
       ctx.quadraticCurveTo(-30, -36 + Math.sin(t * 10) * 3, -36, -30);
       ctx.stroke();
 
-      // Determined eyes & eyebrows
       ctx.fillStyle = "#1f1916";
       ctx.beginPath();
       ctx.arc(-6, -27, 2.5, 0, Math.PI * 2);
@@ -1126,12 +1358,10 @@
       ctx.moveTo(12, -32); ctx.lineTo(5, -30);
       ctx.stroke();
 
-      // Arms holding plated Pineapple Bun
       roundRect(14, -6, 18, 12, 5, "#ffdbac", "#211915", 2.2);
       drawPlate(36, 0, 21);
       drawPineappleBun(36, -2, 0.95, true);
 
-      // Floating Role Tag
       roundRect(-24, -74, 48, 22, 6, "#2b1d14", "#ffd54f", 2);
       ctx.fillStyle = "#ffd54f";
       ctx.font = '900 13px "PingFang HK", sans-serif';
@@ -1149,15 +1379,12 @@
 
       drawShadow(0, 34 - bob, 24, 10, 0.25);
 
-      // Legs
       roundRect(-13, 16, 10, 18, 4, "#263238", "#111", 2);
       roundRect(4, 16, 10, 18, 4, "#263238", "#111", 2);
 
-      // Body (Classic HK green waiter polo + dark apron)
       roundRect(-20, -16, 40, 36, 10, "#2e7d32", "#173319", 2.5);
       roundRect(-15, 2, 30, 18, 4, "#37474f", "#173319", 1.8);
 
-      // Head
       ctx.beginPath();
       ctx.arc(0, -30, 19, 0, Math.PI * 2);
       ctx.fillStyle = "#ffdbac";
@@ -1166,13 +1393,11 @@
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Neat parted hair
       ctx.beginPath();
       ctx.arc(0, -35, 18, Math.PI, Math.PI * 2);
       ctx.fillStyle = "#241e1b";
       ctx.fill();
 
-      // Friendly eyes & smile
       ctx.fillStyle = "#1f1916";
       ctx.beginPath();
       ctx.arc(-6, -28, 2.3, 0, Math.PI * 2);
@@ -1184,12 +1409,10 @@
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      // Stack of dirty plates carried by AI Waiter
       for (let i = 0; i < 4; i++) {
         drawPlate(-24, 2 - i * 5, 17, true);
       }
 
-      // Role tag + Cantonese callout bubble
       roundRect(-24, -74, 48, 22, 6, "#1b4d3e", "#81c784", 2);
       ctx.fillStyle = "#ffffff";
       ctx.font = '900 13px "PingFang HK", sans-serif';
@@ -1207,7 +1430,6 @@
     // =========================================================================
 
     function drawHUD(t) {
-      // Main wooden HUD banner
       ctx.fillStyle = "#4e342e";
       ctx.fillRect(0, 0, LOGICAL_W, 92);
       ctx.fillStyle = "#33201b";
@@ -1221,7 +1443,6 @@
       ctx.textBaseline = "middle";
       ctx.fillText(VERSION, 49, 28);
 
-      // Stage label under version
       ctx.fillStyle = "#ffe0b2";
       ctx.font = '800 13px "PingFang HK", sans-serif';
       ctx.fillText("早市試閱", 49, 62);
@@ -1266,23 +1487,19 @@
         const tw = 104;
         const th = 98;
 
-        // Ticket paper shadow & card
         roundRect(tx + 2, ty + 4, tw, th, 8, "rgba(0,0,0,0.35)");
         roundRect(tx, ty, tw, th, 8, "#fffaf0", "#3e2723", 2.5);
 
-        // Top colored timer bar
         roundRect(tx + 6, ty + 6, tw - 12, 10, 4, "#e0d6c5");
         const barW = Math.max(4, (tw - 12) * tk.ratio);
         roundRect(tx + 6, ty + 6, barW, 10, 4, tk.color);
 
-        // Dish Name
         ctx.fillStyle = "#2b1d14";
         ctx.font = '900 15px "PingFang HK", sans-serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(tk.name, tx + tw / 2, ty + 31);
 
-        // Dish Icon
         if (tk.type === "bun") {
           drawPlate(tx + tw / 2, ty + 68, 22);
           drawPineappleBun(tx + tw / 2, ty + 66, 0.95, true);
@@ -1296,16 +1513,22 @@
         }
       });
 
-      // Top-Right Utility Buttons (Pause, Info, Mute)
+      // Top-Right Utility Buttons (Pause, Info, Working Audio Toggle)
       const btns = [
-        { x: 1094, label: "❚❚", sub: "暫停" },
-        { x: 1154, label: "i", sub: "食譜" },
-        { x: 1214, label: "♪", sub: "音效" }
+        { x: 1094, label: "❚❚", sub: "暫停", bg: "#d7a86e", text: "#2b1d14" },
+        { x: 1154, label: "i", sub: "食譜", bg: "#d7a86e", text: "#2b1d14" },
+        {
+          x: 1214,
+          label: isAudioOn ? "♪" : "✕",
+          sub: isAudioOn ? "音效開" : "靜音",
+          bg: isAudioOn ? "#66bb6a" : "#b0937a",
+          text: isAudioOn ? "#ffffff" : "#2b1d14"
+        }
       ];
       btns.forEach(b => {
-        roundRect(b.x, 16, 48, 48, 10, "#d7a86e", "#2b1d14", 2.5);
-        ctx.fillStyle = "#2b1d14";
-        ctx.font = '900 20px "PingFang HK", sans-serif';
+        roundRect(b.x, 16, 48, 48, 10, b.bg, "#2b1d14", 2.5);
+        ctx.fillStyle = b.text;
+        ctx.font = '900 22px "PingFang HK", sans-serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(b.label, b.x + 24, 40);
@@ -1316,17 +1539,17 @@
     }
 
     // =========================================================================
-    // MOBILE TOUCH CONTROLS OVERLAY (Toggleable in v0.1)
+    // MOBILE TOUCH CONTROLS OVERLAY
     // =========================================================================
 
     function drawTouchControls() {
       if (!showTouchControls) return;
 
       ctx.save();
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = 0.86;
 
       // Left D-Pad
-      const cx = 112, cy = 592;
+      const cx = 112, cy = 588;
       const btnSize = 48;
       const dirs = [
         { dx: 0, dy: -52, sym: "▲" },
@@ -1335,14 +1558,13 @@
         { dx: 52, dy: 0, sym: "▶" }
       ];
 
-      // Center hub
       ctx.beginPath();
       ctx.arc(cx, cy, 22, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(40, 32, 28, 0.65)";
       ctx.fill();
 
       dirs.forEach(d => {
-        roundRect(cx + d.dx - btnSize / 2, cy + d.dy - btnSize / 2, btnSize, btnSize, 12, "rgba(245, 240, 230, 0.85)", "#2b1d14", 2.5);
+        roundRect(cx + d.dx - btnSize / 2, cy + d.dy - btnSize / 2, btnSize, btnSize, 12, "rgba(245, 240, 230, 0.88)", "#2b1d14", 2.5);
         ctx.fillStyle = "#2b1d14";
         ctx.font = "900 20px sans-serif";
         ctx.textAlign = "center";
@@ -1351,9 +1573,8 @@
       });
 
       // Right Action Buttons (DASH + ACTION)
-      // DASH button
       ctx.beginPath();
-      ctx.arc(1058, 616, 46, 0, Math.PI * 2);
+      ctx.arc(1058, 610, 46, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(46, 125, 91, 0.9)";
       ctx.fill();
       ctx.strokeStyle = "#ffffff";
@@ -1363,13 +1584,12 @@
       ctx.font = '900 18px "PingFang HK", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("衝刺", 1058, 608);
+      ctx.fillText("衝刺", 1058, 602);
       ctx.font = '800 12px sans-serif';
-      ctx.fillText("DASH", 1058, 628);
+      ctx.fillText("DASH", 1058, 622);
 
-      // ACTION button (Pick up / Chop / Cook)
       ctx.beginPath();
-      ctx.arc(1176, 594, 54, 0, Math.PI * 2);
+      ctx.arc(1176, 588, 54, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(211, 47, 47, 0.92)";
       ctx.fill();
       ctx.strokeStyle = "#ffffff";
@@ -1377,9 +1597,9 @@
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
       ctx.font = '900 20px "PingFang HK", sans-serif';
-      ctx.fillText("互動", 1176, 585);
+      ctx.fillText("互動", 1176, 579);
       ctx.font = '800 12px sans-serif';
-      ctx.fillText("ACTION", 1176, 607);
+      ctx.fillText("ACTION", 1176, 601);
 
       ctx.restore();
     }
@@ -1398,11 +1618,9 @@
       drawServingPass(t);
       drawDiningHall(t);
 
-      // Characters
       drawChef(366, 368, t);
       drawWaiter(892, 412, t);
 
-      // HUD & Optional Touch Controls
       drawHUD(t);
       drawTouchControls();
 
