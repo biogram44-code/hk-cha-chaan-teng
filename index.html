@@ -2,8 +2,11 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v0.2 Preview</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="港式茶餐廳" />
+  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v0.3 Preview</title>
   <style>
     * {
       box-sizing: border-box;
@@ -44,7 +47,7 @@
       touch-action: none;
     }
 
-    /* Preview Toolbar (v0.2 only) */
+    /* Preview Toolbar (v0.3 only) */
     #preview-bar {
       position: fixed;
       bottom: 8px;
@@ -109,7 +112,7 @@
       background: #4a6db5;
     }
 
-    /* Toast notification for audio / fullscreen feedback */
+    /* Toast notification */
     #toast {
       position: fixed;
       top: 14px;
@@ -176,7 +179,7 @@
   </div>
 
   <div id="preview-bar">
-    <span class="badge">v0.2 畫面+音效預覽</span>
+    <span class="badge">v0.3 畫面+音效預覽</span>
     <button id="toggleTouchBtn">手機按鍵</button>
     <button id="toggleAudioBtn" class="audio-btn">♪ 音樂：點擊開啟</button>
     <button id="testSfxBtn" class="audio-btn">🔔 音效試聽</button>
@@ -185,11 +188,11 @@
 
   <script>
     // =========================================================================
-    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v0.2 Visual & Audio Preview
+    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v0.3 Visual & Audio Preview
     // Fixed logical resolution: 1280 x 720 (16:9) with crisp HiDPI scaling
     // =========================================================================
 
-    const VERSION = "v0.2";
+    const VERSION = "v0.3";
     const LOGICAL_W = 1280;
     const LOGICAL_H = 720;
 
@@ -210,7 +213,10 @@
       toastTimer = setTimeout(() => toastEl.classList.remove("show"), duration);
     }
 
-    // Robust mobile/touch detection
+    // Device detection
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
     function detectTouchDevice() {
       const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
       const hasTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
@@ -230,32 +236,34 @@
       updateTouchBtnLabel();
     });
 
-    // Fullscreen + Landscape Orientation Lock (Android supported; iOS graceful notice)
-    fullscreenBtn.addEventListener("click", async () => {
-      const el = document.documentElement;
-      try {
-        if (!document.fullscreenElement && el.requestFullscreen) {
-          await el.requestFullscreen();
-          if (screen.orientation && screen.orientation.lock) {
-            try {
-              await screen.orientation.lock("landscape");
-              showToast("已切換全螢幕橫向模式！");
-            } catch (e) {
-              showToast("已進入全螢幕（請手動橫放手機）");
+    // Hide Fullscreen button on iOS (Apple blocks web Fullscreen API on iPhone)
+    if (isIOS || !document.documentElement.requestFullscreen) {
+      fullscreenBtn.style.display = "none";
+    } else {
+      fullscreenBtn.addEventListener("click", async () => {
+        const el = document.documentElement;
+        try {
+          if (!document.fullscreenElement && el.requestFullscreen) {
+            await el.requestFullscreen();
+            if (screen.orientation && screen.orientation.lock) {
+              try {
+                await screen.orientation.lock("landscape");
+                showToast("已切換全螢幕橫向模式！");
+              } catch (e) {
+                showToast("已進入全螢幕模式");
+              }
+            } else {
+              showToast("已進入全螢幕模式");
             }
-          } else {
-            showToast("已進入全螢幕模式");
+          } else if (document.fullscreenElement && document.exitFullscreen) {
+            await document.exitFullscreen();
+            showToast("已離開全螢幕");
           }
-        } else if (document.fullscreenElement && document.exitFullscreen) {
-          await document.exitFullscreen();
-          showToast("已離開全螢幕");
-        } else {
-          showToast("iPhone 瀏覽器不支援自動橫向，請直接橫放手機 📱", 3000);
+        } catch (err) {
+          showToast("請直接橫放手機以獲得最佳畫面 📱", 2500);
         }
-      } catch (err) {
-        showToast("請直接將手機橫放以獲得最佳畫面 📱", 2800);
-      }
-    });
+      });
+    }
 
     // Responsive canvas sizing while preserving exact 16:9 aspect ratio
     function resizeCanvas() {
@@ -288,7 +296,6 @@
     let bgmTimer = null;
     let bgmStep = 0;
 
-    // Catchy upbeat 80s/90s HK arcade-style pentatonic melody (Hz, 0 = rest)
     const MELODY = [
       523.25, 0, 659.25, 587.33, 659.25, 783.99, 0, 659.25,
       880.00, 783.99, 659.25, 587.33, 523.25, 0, 587.33, 0,
@@ -386,7 +393,6 @@
       if (bassFreq > 0) {
         playTone(bassFreq, "triangle", 0.17, 0.24, 0, 800);
       }
-      // Crisp arcade hi-hat rhythm
       if (idx % 2 === 1) {
         playNoise(0.035, 0.06, "highpass", 6500);
       }
@@ -420,7 +426,6 @@
       showToast(isAudioOn ? "♪ 背景音樂已開啟" : "🔇 已靜音");
     });
 
-    // --- 5 Kitchen Sound Effects ---
     const SFX_LIST = [
       {
         name: "🔔 落單鈴 (Order Bell)",
@@ -475,20 +480,17 @@
       sfxIndex = (sfxIndex + 1) % SFX_LIST.length;
     });
 
-    // Canvas pointer interaction (top-right ♪ Mute/Unmute HUD button)
     canvas.addEventListener("pointerdown", (e) => {
       const rect = canvas.getBoundingClientRect();
       const lx = (e.clientX - rect.left) * (LOGICAL_W / rect.width);
       const ly = (e.clientY - rect.top) * (LOGICAL_H / rect.height);
 
-      // Top-right Audio HUD button hit area (x: 1214..1262, y: 16..64)
       if (lx >= 1210 && lx <= 1266 && ly >= 12 && ly <= 70) {
         setAudioEnabled(!isAudioOn);
         showToast(isAudioOn ? "♪ 音效已開啟" : "🔇 音效已靜音");
         return;
       }
 
-      // First tap anywhere on canvas unlocks & starts audio if not yet started
       if (!audioCtx) {
         setAudioEnabled(true);
         showToast("♪ 背景音樂已開啟（可點右上角 ♪ 靜音）", 2400);
@@ -815,7 +817,6 @@
         }
       }
 
-      // Ambient shadow along dividing wall
       const grad = ctx.createLinearGradient(710, 0, 750, 0);
       grad.addColorStop(0, "rgba(0,0,0,0.22)");
       grad.addColorStop(1, "rgba(0,0,0,0)");
@@ -866,19 +867,16 @@
       }
     }
 
-    // v0.2: Enlarged crate & crisp 18px bold label for clear readability
     function drawIngredientCrate(x, y, w, h, label, type) {
-      // Wooden crate box
       roundRect(x, y, w, h, 6, "#b87a3d", "#4a2c10", 2.5);
       roundRect(x + 5, y + 5, w - 10, h - 30, 4, "#8c5726", "#5c3614", 1.5);
 
-      // Items inside top compartment
       if (type === "bun") {
         drawPineappleBun(x + 28, y + 20, 0.68, false);
-        drawPineappleBun(x + 60, y + 20, 0.68, false);
-        drawPineappleBun(x + 44, y + 32, 0.68, false);
+        drawPineappleBun(x + 58, y + 20, 0.68, false);
+        drawPineappleBun(x + 43, y + 32, 0.68, false);
       } else if (type === "lemon") {
-        const coords = [[26, 20], [46, 18], [62, 26], [36, 31]];
+        const coords = [[25, 20], [45, 18], [60, 26], [35, 31]];
         coords.forEach(([lx, ly]) => {
           ctx.beginPath();
           ctx.ellipse(x + lx, y + ly, 9, 6.5, 0.3, 0, Math.PI * 2);
@@ -889,12 +887,12 @@
           ctx.stroke();
         });
       } else if (type === "butter") {
-        roundRect(x + 18, y + 12, 52, 24, 4, "#fff59d", "#a6851c", 2);
+        roundRect(x + 17, y + 12, 52, 24, 4, "#fff59d", "#a6851c", 2);
         ctx.fillStyle = "#c62828";
-        ctx.fillRect(x + 25, y + 19, 38, 9);
+        ctx.fillRect(x + 24, y + 19, 38, 9);
       }
 
-      // Large, high-contrast label strip
+      // Enlarged 18px bold label strip (locked from v0.2)
       roundRect(x + 4, y + h - 27, w - 8, 24, 4, "#fff3d6", "#4a2c10", 1.8);
       ctx.fillStyle = "#1f1106";
       ctx.font = '900 18px "PingFang HK", "Microsoft JhengHei", sans-serif';
@@ -903,18 +901,100 @@
       ctx.fillText(label, x + w / 2, y + h - 14);
     }
 
+    // v0.3: Proper 2.5D HK Tea Kettle / Hot Pot (茶煲) with spout, arched handle & blue gas flame
+    function drawTeaPotStation(x, y, w, h, t) {
+      // Dark stove burner base
+      roundRect(x, y, w, h, 6, "#37414a", "#1c2226", 2.4);
+
+      const cx = x + w / 2;
+      const potY = y + 31;
+
+      // Flickering blue gas flames peeking from under the kettle
+      const flick = Math.sin(t * 20) * 1.5;
+      ctx.fillStyle = "#29b6f6";
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.ellipse(cx + i * 7, potY + 12, 3.2, 4.5 + (i % 2 === 0 ? flick : -flick), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Kettle spout sticking out to the left
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, potY + 2);
+      ctx.lineTo(cx - 26, potY - 8);
+      ctx.lineTo(cx - 23, potY - 12);
+      ctx.lineTo(cx - 11, potY - 4);
+      ctx.closePath();
+      ctx.fillStyle = "#b0bec5";
+      ctx.fill();
+      ctx.strokeStyle = "#263238";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Arched black kettle handle over top
+      ctx.strokeStyle = "#1c1c1c";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx + 1, potY - 5, 17, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+
+      // Stainless steel kettle body (2.5D dome/cylinder)
+      const bodyGrad = ctx.createLinearGradient(cx - 18, potY, cx + 18, potY);
+      bodyGrad.addColorStop(0, "#b0bec5");
+      bodyGrad.addColorStop(0.4, "#eceff1");
+      bodyGrad.addColorStop(1, "#78909c");
+
+      ctx.beginPath();
+      ctx.moveTo(cx - 17, potY + 10);
+      ctx.quadraticCurveTo(cx - 19, potY - 7, cx - 10, potY - 10);
+      ctx.lineTo(cx + 10, potY - 10);
+      ctx.quadraticCurveTo(cx + 19, potY - 7, cx + 17, potY + 10);
+      ctx.quadraticCurveTo(cx, potY + 15, cx - 17, potY + 10);
+      ctx.closePath();
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+      ctx.strokeStyle = "#263238";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Kettle lid & knob
+      ctx.beginPath();
+      ctx.ellipse(cx, potY - 10, 10, 3.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#cfd8dc";
+      ctx.fill();
+      ctx.strokeStyle = "#263238";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, potY - 14, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#212121";
+      ctx.fill();
+
+      // Steam rising from the spout!
+      drawSteam(cx - 24, potY - 14, t, 0.85);
+
+      // Matching label strip
+      roundRect(x + 4, y + h - 24, w - 8, 21, 4, "#fff3d6", "#1c2226", 1.8);
+      ctx.fillStyle = "#1f1106";
+      ctx.font = '900 16px "PingFang HK", "Microsoft JhengHei", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("茶煲", cx, y + h - 13);
+    }
+
     function drawKitchenFurniture(t) {
       // --- TOP COUNTER ROW (x: 20 to 615, y: 112) ---
       drawSteelCounter(20, 112, 595, 100);
 
       // 1. Chopping board + sliced lemon (top-left)
-      roundRect(34, 124, 94, 54, 6, "#d49a59", "#5c3614", 2.2);
+      roundRect(32, 124, 92, 54, 6, "#d49a59", "#5c3614", 2.2);
       ctx.fillStyle = "#5c3614";
       ctx.beginPath();
-      ctx.arc(44, 151, 4, 0, Math.PI * 2);
+      ctx.arc(42, 151, 4, 0, Math.PI * 2);
       ctx.fill();
       for (let i = 0; i < 2; i++) {
-        const lx = 82 + i * 24;
+        const lx = 78 + i * 24;
         const ly = 149 + (i % 2) * 5;
         ctx.beginPath();
         ctx.arc(lx, ly, 12, 0, Math.PI * 2);
@@ -930,77 +1010,60 @@
       }
 
       // 2. Sink & Clean Plates Stack
-      roundRect(142, 120, 118, 62, 6, "#9aa5ad", "#2b3036", 2.2);
-      roundRect(150, 127, 54, 48, 4, "#7a868f", "#3a434a", 1.8);
+      roundRect(136, 120, 116, 62, 6, "#9aa5ad", "#2b3036", 2.2);
+      roundRect(144, 127, 52, 48, 4, "#7a868f", "#3a434a", 1.8);
       ctx.strokeStyle = "#e8eef2";
       ctx.lineWidth = 5;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(177, 118);
-      ctx.lineTo(177, 134);
+      ctx.moveTo(170, 118);
+      ctx.lineTo(170, 134);
       ctx.stroke();
       ctx.strokeStyle = "#2b3036";
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(174, 116, 6, 18);
+      ctx.strokeRect(167, 116, 6, 18);
       for (let i = 0; i < 3; i++) {
-        drawPlate(230, 155 - i * 4, 17, false);
+        drawPlate(222, 155 - i * 4, 17, false);
       }
 
-      // 3. Enlarged Ingredient Crates (菠蘿包, 檸檬, 牛油)
-      drawIngredientCrate(270, 114, 88, 74, "菠蘿包", "bun");
-      drawIngredientCrate(364, 114, 88, 74, "檸檬", "lemon");
-      drawIngredientCrate(458, 114, 88, 74, "牛油", "butter");
+      // 3. Ingredient Crates (菠蘿包, 檸檬, 牛油)
+      drawIngredientCrate(262, 114, 86, 74, "菠蘿包", "bun");
+      drawIngredientCrate(354, 114, 86, 74, "檸檬", "lemon");
+      drawIngredientCrate(446, 114, 86, 74, "牛油", "butter");
 
-      // 4. HK Milk Tea Station (茶煲)
-      roundRect(553, 122, 54, 58, 6, "#454f57", "#1e2429", 2);
-      ctx.strokeStyle = "#4fc3f7";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(580, 151, 18, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(580, 149, 16, 0, Math.PI * 2);
-      ctx.fillStyle = "#cfd8dc";
-      ctx.fill();
-      ctx.strokeStyle = "#263238";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(580, 149, 6, 0, Math.PI * 2);
-      ctx.fillStyle = "#37474f";
-      ctx.fill();
-      drawSteam(580, 134, t, 1.0);
+      // 4. Redesigned 2.5D HK Tea Pot Station (茶煲)
+      drawTeaPotStation(538, 114, 70, 74, t);
 
-      // --- LEFT WALL COUNTER ---
-      drawSteelCounter(20, 216, 86, 326);
+      // --- LEFT WALL COUNTER (v0.3: Shortened so D-pad sits in clean open floor) ---
+      drawSteelCounter(20, 216, 86, 266);
 
       // Extra chopping board on left counter
-      roundRect(32, 240, 62, 74, 6, "#d49a59", "#5c3614", 2.2);
+      roundRect(32, 232, 62, 64, 6, "#d49a59", "#5c3614", 2.2);
       ctx.fillStyle = "#eceff1";
       ctx.strokeStyle = "#263238";
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(46, 252);
-      ctx.lineTo(78, 252);
-      ctx.lineTo(74, 268);
-      ctx.lineTo(46, 268);
+      ctx.moveTo(46, 244);
+      ctx.lineTo(78, 244);
+      ctx.lineTo(74, 258);
+      ctx.lineTo(46, 258);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      roundRect(36, 254, 12, 12, 2, "#3e2723");
+      roundRect(36, 246, 12, 10, 2, "#3e2723");
 
       // Toaster / Oven box
-      roundRect(30, 338, 66, 66, 6, "#d7ccc8", "#3e2723", 2.2);
-      roundRect(38, 346, 50, 28, 4, "#ff8a65", "#4e342e", 1.8);
+      roundRect(30, 312, 66, 62, 6, "#d7ccc8", "#3e2723", 2.2);
+      roundRect(38, 320, 50, 26, 4, "#ff8a65", "#4e342e", 1.8);
       ctx.fillStyle = "#2b1d14";
       ctx.font = '900 13px "PingFang HK", sans-serif';
       ctx.textAlign = "center";
-      ctx.fillText("焗爐", 63, 392);
+      ctx.fillText("焗爐", 63, 364);
 
       // Clean Cup Stack
       for (let i = 0; i < 3; i++) {
         ctx.beginPath();
-        ctx.arc(62, 456 - i * 4, 13, 0, Math.PI * 2);
+        ctx.arc(62, 424 - i * 4, 13, 0, Math.PI * 2);
         ctx.fillStyle = "#fff8e1";
         ctx.fill();
         ctx.strokeStyle = "#3e2723";
@@ -1513,7 +1576,7 @@
         }
       });
 
-      // Top-Right Utility Buttons (Pause, Info, Working Audio Toggle)
+      // Top-Right Utility Buttons
       const btns = [
         { x: 1094, label: "❚❚", sub: "暫停", bg: "#d7a86e", text: "#2b1d14" },
         { x: 1154, label: "i", sub: "食譜", bg: "#d7a86e", text: "#2b1d14" },
@@ -1539,7 +1602,7 @@
     }
 
     // =========================================================================
-    // MOBILE TOUCH CONTROLS OVERLAY
+    // MOBILE TOUCH CONTROLS OVERLAY (v0.3: Zero overlap with counters or booths)
     // =========================================================================
 
     function drawTouchControls() {
@@ -1548,58 +1611,60 @@
       ctx.save();
       ctx.globalAlpha = 0.86;
 
-      // Left D-Pad
-      const cx = 112, cy = 588;
-      const btnSize = 48;
+      // Left D-Pad (sits cleanly in open floor below shortened left counter)
+      const cx = 104, cy = 602;
+      const btnSize = 46;
       const dirs = [
-        { dx: 0, dy: -52, sym: "▲" },
-        { dx: 0, dy: 52, sym: "▼" },
-        { dx: -52, dy: 0, sym: "◀" },
-        { dx: 52, dy: 0, sym: "▶" }
+        { dx: 0, dy: -50, sym: "▲" },
+        { dx: 0, dy: 50, sym: "▼" },
+        { dx: -50, dy: 0, sym: "◀" },
+        { dx: 50, dy: 0, sym: "▶" }
       ];
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 20, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(40, 32, 28, 0.65)";
       ctx.fill();
 
       dirs.forEach(d => {
         roundRect(cx + d.dx - btnSize / 2, cy + d.dy - btnSize / 2, btnSize, btnSize, 12, "rgba(245, 240, 230, 0.88)", "#2b1d14", 2.5);
         ctx.fillStyle = "#2b1d14";
-        ctx.font = "900 20px sans-serif";
+        ctx.font = "900 19px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(d.sym, cx + d.dx, cy + d.dy + 1);
       });
 
-      // Right Action Buttons (DASH + ACTION)
+      // Right Action Buttons (shifted into open tile aisle, clear of all booths)
+      // DASH button
       ctx.beginPath();
-      ctx.arc(1058, 610, 46, 0, Math.PI * 2);
+      ctx.arc(846, 624, 42, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(46, 125, 91, 0.9)";
       ctx.fill();
       ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.2;
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
-      ctx.font = '900 18px "PingFang HK", sans-serif';
+      ctx.font = '900 17px "PingFang HK", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("衝刺", 1058, 602);
-      ctx.font = '800 12px sans-serif';
-      ctx.fillText("DASH", 1058, 622);
+      ctx.fillText("衝刺", 846, 616);
+      ctx.font = '800 11px sans-serif';
+      ctx.fillText("DASH", 846, 635);
 
+      // ACTION button
       ctx.beginPath();
-      ctx.arc(1176, 588, 54, 0, Math.PI * 2);
+      ctx.arc(960, 606, 50, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(211, 47, 47, 0.92)";
       ctx.fill();
       ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.2;
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
-      ctx.font = '900 20px "PingFang HK", sans-serif';
-      ctx.fillText("互動", 1176, 579);
-      ctx.font = '800 12px sans-serif';
-      ctx.fillText("ACTION", 1176, 601);
+      ctx.font = '900 19px "PingFang HK", sans-serif';
+      ctx.fillText("互動", 960, 598);
+      ctx.font = '800 11px sans-serif';
+      ctx.fillText("ACTION", 960, 619);
 
       ctx.restore();
     }
