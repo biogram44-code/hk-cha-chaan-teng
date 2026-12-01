@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="港式茶餐廳" />
-  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v0.4 Preview</title>
+  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v0.5 Preview</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,7 +52,7 @@
       max-height: 100%;
     }
 
-    /* Preview Toolbar (v0.4 only) */
+    /* Preview Toolbar (v0.5 only) */
     #preview-bar {
       position: fixed;
       bottom: max(6px, env(safe-area-inset-bottom));
@@ -142,7 +142,7 @@
       opacity: 1;
     }
 
-    /* Portrait rotation hint for phones (wraps cleanly, never pushes viewport) */
+    /* Portrait rotation hint for phones */
     #rotate-hint {
       display: none;
       position: fixed;
@@ -178,7 +178,7 @@
   </div>
 
   <div id="preview-bar">
-    <span class="badge">v0.4 畫面+音效預覽</span>
+    <span class="badge">v0.5 畫面+音效預覽</span>
     <button id="toggleTouchBtn">手機按鍵</button>
     <button id="toggleAudioBtn" class="audio-btn">♪ 音樂：點擊開啟</button>
     <button id="testSfxBtn" class="audio-btn">🔔 音效試聽</button>
@@ -187,11 +187,11 @@
 
   <script>
     // =========================================================================
-    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v0.4 Visual & Audio Preview
+    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v0.5 Visual & Audio Preview
     // Fixed logical resolution: 1280 x 720 (16:9) with crisp HiDPI scaling
     // =========================================================================
 
-    const VERSION = "v0.4";
+    const VERSION = "v0.5";
     const LOGICAL_W = 1280;
     const LOGICAL_H = 720;
 
@@ -265,7 +265,7 @@
       });
     }
 
-    // Responsive canvas sizing using real container dimensions (fixes iOS Safari 100vh bug)
+    // Responsive canvas sizing using real container dimensions
     function resizeCanvas() {
       const availW = Math.max(160, wrapper.clientWidth - 8);
       const availH = Math.max(90, wrapper.clientHeight - 46);
@@ -290,7 +290,7 @@
     resizeCanvas();
 
     // =========================================================================
-    // WEB AUDIO ENGINE (iOS Playback Channel + Retro HK Arcade BGM + SFX)
+    // WEB AUDIO ENGINE (iOS Playback Channel + Auto-Pause in Background)
     // =========================================================================
 
     let audioCtx = null;
@@ -300,7 +300,6 @@
     let bgmStep = 0;
     let iosAudioUnlocked = false;
 
-    // Tiny silent WAV data URI to wake up iOS media playback channel
     const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
     let wakeAudioEl = null;
 
@@ -319,14 +318,12 @@
     ];
 
     function unlockIOSAudio() {
-      // 1. Switch iOS Safari 16.4+ to YouTube-style "playback" channel (ignores Silent switch)
       if ("audioSession" in navigator) {
         try {
           navigator.audioSession.type = "playback";
         } catch (e) {}
       }
 
-      // 2. Wake HTML5 <audio> channel on iOS
       if (!iosAudioUnlocked) {
         try {
           if (!wakeAudioEl) {
@@ -339,7 +336,6 @@
         } catch (e) {}
       }
 
-      // 3. Create / resume Web AudioContext & play a 1-sample silent buffer synchronously
       if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) return false;
@@ -419,7 +415,7 @@
     }
 
     function tickBGM() {
-      if (!isAudioOn || !audioCtx || audioCtx.state !== "running") return;
+      if (!isAudioOn || document.hidden || !audioCtx || audioCtx.state !== "running") return;
 
       const idx = bgmStep % MELODY.length;
       const melFreq = MELODY[idx];
@@ -437,6 +433,49 @@
       }
       bgmStep++;
     }
+
+    // v0.5: Auto-pause when switching apps, locking screen, or leaving Safari
+    function pauseAudioForBackground() {
+      if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+      if (audioCtx && audioCtx.state === "running") {
+        try {
+          audioCtx.suspend();
+        } catch (e) {}
+      }
+      if (wakeAudioEl) {
+        try {
+          wakeAudioEl.pause();
+        } catch (e) {}
+      }
+    }
+
+    function resumeAudioFromBackground() {
+      if (!isAudioOn || document.hidden) return;
+      if (audioCtx && audioCtx.state === "suspended") {
+        try {
+          audioCtx.resume();
+        } catch (e) {}
+      }
+      if (!bgmTimer) {
+        bgmTimer = setInterval(tickBGM, 165);
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        pauseAudioForBackground();
+      } else {
+        resumeAudioFromBackground();
+      }
+    });
+
+    window.addEventListener("pagehide", pauseAudioForBackground);
+    window.addEventListener("pageshow", () => {
+      if (!document.hidden) resumeAudioFromBackground();
+    });
 
     function setAudioEnabled(enable) {
       if (enable) {
@@ -536,7 +575,6 @@
       }
     }
 
-    // Use both touchstart (for strict iOS Safari audio unlock) and click
     let lastTouchTime = 0;
     canvas.addEventListener("touchstart", (e) => {
       lastTouchTime = Date.now();
