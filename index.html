@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="港式茶餐廳" />
-  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v0.3 Preview</title>
+  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v0.4 Preview</title>
   <style>
     * {
       box-sizing: border-box;
@@ -18,52 +18,57 @@
     }
 
     html, body {
+      position: fixed;
+      inset: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       background: #1d1410;
       overflow: hidden;
       font-family: "PingFang HK", "Hiragino Sans GB", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
     }
 
     #game-wrapper {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 4px 4px 42px 4px;
       background: radial-gradient(circle at center, #2d1f18 0%, #140d0a 100%);
+      overflow: hidden;
     }
 
     canvas {
       display: block;
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.75);
       border-radius: 10px;
       background: #2b211c;
       touch-action: none;
+      max-width: 100%;
+      max-height: 100%;
     }
 
-    /* Preview Toolbar (v0.3 only) */
+    /* Preview Toolbar (v0.4 only) */
     #preview-bar {
       position: fixed;
-      bottom: 8px;
+      bottom: max(6px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
       max-width: 96vw;
-      background: rgba(24, 16, 12, 0.9);
+      background: rgba(24, 16, 12, 0.92);
       border: 1.5px solid #d99b38;
       color: #fbe8c2;
-      padding: 5px 12px;
+      padding: 4px 10px;
       border-radius: 16px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
       font-size: 12px;
       z-index: 20;
       backdrop-filter: blur(4px);
@@ -75,7 +80,7 @@
       font-weight: 800;
       padding: 2px 8px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11px;
     }
 
     #preview-bar button {
@@ -83,8 +88,8 @@
       color: #fff;
       border: 1px solid #6bd1a3;
       border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 12px;
+      padding: 4px 9px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -115,63 +120,57 @@
     /* Toast notification */
     #toast {
       position: fixed;
-      top: 14px;
+      top: max(10px, env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
+      max-width: 90vw;
       background: rgba(20, 14, 10, 0.92);
       border: 1.5px solid #ffd54f;
       color: #fff8e1;
-      padding: 6px 16px;
+      padding: 6px 14px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       z-index: 40;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
-      white-space: nowrap;
+      text-align: center;
     }
 
     #toast.show {
       opacity: 1;
     }
 
-    /* Portrait rotation hint for phones */
+    /* Portrait rotation hint for phones (wraps cleanly, never pushes viewport) */
     #rotate-hint {
       display: none;
       position: fixed;
-      top: 12px;
+      top: max(10px, env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
+      max-width: 92vw;
       background: rgba(200, 62, 43, 0.95);
       color: #fff;
       padding: 6px 14px;
-      border-radius: 999px;
+      border-radius: 14px;
       font-size: 12px;
       font-weight: 700;
       z-index: 30;
       box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-      white-space: nowrap;
+      text-align: center;
+      line-height: 1.3;
     }
 
     @media (orientation: portrait) and (max-width: 900px) {
       #rotate-hint {
         display: block;
       }
-      #preview-bar {
-        font-size: 11px;
-        padding: 5px 8px;
-        gap: 6px;
-      }
-      #preview-bar button {
-        font-size: 11px;
-        padding: 4px 8px;
-      }
     }
   </style>
 </head>
 <body>
-  <div id="rotate-hint">📱 請橫放手機遊玩 (Rotate phone to Landscape)</div>
+  <div id="rotate-hint">📱 請橫放手機遊玩<br/>(Rotate phone to Landscape)</div>
   <div id="toast"></div>
 
   <div id="game-wrapper">
@@ -179,7 +178,7 @@
   </div>
 
   <div id="preview-bar">
-    <span class="badge">v0.3 畫面+音效預覽</span>
+    <span class="badge">v0.4 畫面+音效預覽</span>
     <button id="toggleTouchBtn">手機按鍵</button>
     <button id="toggleAudioBtn" class="audio-btn">♪ 音樂：點擊開啟</button>
     <button id="testSfxBtn" class="audio-btn">🔔 音效試聽</button>
@@ -188,14 +187,15 @@
 
   <script>
     // =========================================================================
-    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v0.3 Visual & Audio Preview
+    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v0.4 Visual & Audio Preview
     // Fixed logical resolution: 1280 x 720 (16:9) with crisp HiDPI scaling
     // =========================================================================
 
-    const VERSION = "v0.3";
+    const VERSION = "v0.4";
     const LOGICAL_W = 1280;
     const LOGICAL_H = 720;
 
+    const wrapper = document.getElementById("game-wrapper");
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
     const toggleTouchBtn = document.getElementById("toggleTouchBtn");
@@ -265,11 +265,11 @@
       });
     }
 
-    // Responsive canvas sizing while preserving exact 16:9 aspect ratio
+    // Responsive canvas sizing using real container dimensions (fixes iOS Safari 100vh bug)
     function resizeCanvas() {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const scale = Math.min(vw / LOGICAL_W, vh / LOGICAL_H);
+      const availW = Math.max(160, wrapper.clientWidth - 8);
+      const availH = Math.max(90, wrapper.clientHeight - 46);
+      const scale = Math.min(availW / LOGICAL_W, availH / LOGICAL_H);
       const cssW = Math.floor(LOGICAL_W * scale);
       const cssH = Math.floor(LOGICAL_H * scale);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -283,11 +283,14 @@
     }
 
     window.addEventListener("resize", resizeCanvas);
-    window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 150));
+    window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 200));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", resizeCanvas);
+    }
     resizeCanvas();
 
     // =========================================================================
-    // WEB AUDIO ENGINE (Retro Upbeat HK Arcade BGM + Kitchen SFX)
+    // WEB AUDIO ENGINE (iOS Playback Channel + Retro HK Arcade BGM + SFX)
     // =========================================================================
 
     let audioCtx = null;
@@ -295,6 +298,11 @@
     let isAudioOn = false;
     let bgmTimer = null;
     let bgmStep = 0;
+    let iosAudioUnlocked = false;
+
+    // Tiny silent WAV data URI to wake up iOS media playback channel
+    const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+    let wakeAudioEl = null;
 
     const MELODY = [
       523.25, 0, 659.25, 587.33, 659.25, 783.99, 0, 659.25,
@@ -310,18 +318,49 @@
       174.61, 0, 196.00, 0, 130.81, 196.00, 130.81, 0
     ];
 
-    function initAudioContext() {
+    function unlockIOSAudio() {
+      // 1. Switch iOS Safari 16.4+ to YouTube-style "playback" channel (ignores Silent switch)
+      if ("audioSession" in navigator) {
+        try {
+          navigator.audioSession.type = "playback";
+        } catch (e) {}
+      }
+
+      // 2. Wake HTML5 <audio> channel on iOS
+      if (!iosAudioUnlocked) {
+        try {
+          if (!wakeAudioEl) {
+            wakeAudioEl = new Audio(SILENT_WAV);
+            wakeAudioEl.playsInline = true;
+          }
+          const p = wakeAudioEl.play();
+          if (p && p.catch) p.catch(() => {});
+          iosAudioUnlocked = true;
+        } catch (e) {}
+      }
+
+      // 3. Create / resume Web AudioContext & play a 1-sample silent buffer synchronously
       if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) return false;
         audioCtx = new AudioContextClass();
         masterGain = audioCtx.createGain();
-        masterGain.gain.value = 0.32;
+        masterGain.gain.value = 0.34;
         masterGain.connect(audioCtx.destination);
       }
+
       if (audioCtx.state === "suspended") {
         audioCtx.resume();
       }
+
+      try {
+        const buf = audioCtx.createBuffer(1, 1, 22050);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(audioCtx.destination);
+        src.start(0);
+      } catch (e) {}
+
       return true;
     }
 
@@ -401,12 +440,12 @@
 
     function setAudioEnabled(enable) {
       if (enable) {
-        if (!initAudioContext()) {
+        if (!unlockIOSAudio()) {
           showToast("此瀏覽器不支援音效");
           return;
         }
         isAudioOn = true;
-        if (masterGain) masterGain.gain.setValueAtTime(0.32, audioCtx.currentTime);
+        if (masterGain) masterGain.gain.setValueAtTime(0.34, audioCtx.currentTime);
         if (!bgmTimer) {
           bgmTimer = setInterval(tickBGM, 165);
         }
@@ -470,9 +509,9 @@
 
     let sfxIndex = 0;
     testSfxBtn.addEventListener("click", () => {
-      initAudioContext();
+      unlockIOSAudio();
       if (masterGain && audioCtx) {
-        masterGain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+        masterGain.gain.setValueAtTime(0.36, audioCtx.currentTime);
       }
       const sfx = SFX_LIST[sfxIndex];
       sfx.play();
@@ -480,10 +519,10 @@
       sfxIndex = (sfxIndex + 1) % SFX_LIST.length;
     });
 
-    canvas.addEventListener("pointerdown", (e) => {
+    function handleCanvasTap(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
-      const lx = (e.clientX - rect.left) * (LOGICAL_W / rect.width);
-      const ly = (e.clientY - rect.top) * (LOGICAL_H / rect.height);
+      const lx = (clientX - rect.left) * (LOGICAL_W / rect.width);
+      const ly = (clientY - rect.top) * (LOGICAL_H / rect.height);
 
       if (lx >= 1210 && lx <= 1266 && ly >= 12 && ly <= 70) {
         setAudioEnabled(!isAudioOn);
@@ -495,6 +534,20 @@
         setAudioEnabled(true);
         showToast("♪ 背景音樂已開啟（可點右上角 ♪ 靜音）", 2400);
       }
+    }
+
+    // Use both touchstart (for strict iOS Safari audio unlock) and click
+    let lastTouchTime = 0;
+    canvas.addEventListener("touchstart", (e) => {
+      lastTouchTime = Date.now();
+      if (e.touches && e.touches.length > 0) {
+        handleCanvasTap(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("click", (e) => {
+      if (Date.now() - lastTouchTime < 500) return;
+      handleCanvasTap(e.clientX, e.clientY);
     });
 
     // =========================================================================
@@ -784,7 +837,6 @@
     // =========================================================================
 
     function drawFloors() {
-      // --- LEFT: KITCHEN FLOOR ---
       const kx = 0, ky = 92, kw = 640, kh = LOGICAL_H - 92;
       ctx.fillStyle = "#aeb5ba";
       ctx.fillRect(kx, ky, kw, kh);
@@ -800,7 +852,6 @@
         }
       }
 
-      // --- RIGHT: DINING HALL FLOOR (Green & White Mosaic Tiles) ---
       const dx = 640, dy = 92, dw = LOGICAL_W - 640, dh = LOGICAL_H - 92;
       ctx.fillStyle = "#f2f5f0";
       ctx.fillRect(dx, dy, dw, dh);
@@ -892,7 +943,6 @@
         ctx.fillRect(x + 24, y + 19, 38, 9);
       }
 
-      // Enlarged 18px bold label strip (locked from v0.2)
       roundRect(x + 4, y + h - 27, w - 8, 24, 4, "#fff3d6", "#4a2c10", 1.8);
       ctx.fillStyle = "#1f1106";
       ctx.font = '900 18px "PingFang HK", "Microsoft JhengHei", sans-serif';
@@ -901,15 +951,12 @@
       ctx.fillText(label, x + w / 2, y + h - 14);
     }
 
-    // v0.3: Proper 2.5D HK Tea Kettle / Hot Pot (茶煲) with spout, arched handle & blue gas flame
     function drawTeaPotStation(x, y, w, h, t) {
-      // Dark stove burner base
       roundRect(x, y, w, h, 6, "#37414a", "#1c2226", 2.4);
 
       const cx = x + w / 2;
       const potY = y + 31;
 
-      // Flickering blue gas flames peeking from under the kettle
       const flick = Math.sin(t * 20) * 1.5;
       ctx.fillStyle = "#29b6f6";
       for (let i = -2; i <= 2; i++) {
@@ -918,7 +965,6 @@
         ctx.fill();
       }
 
-      // Kettle spout sticking out to the left
       ctx.beginPath();
       ctx.moveTo(cx - 14, potY + 2);
       ctx.lineTo(cx - 26, potY - 8);
@@ -931,14 +977,12 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Arched black kettle handle over top
       ctx.strokeStyle = "#1c1c1c";
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(cx + 1, potY - 5, 17, Math.PI * 1.1, Math.PI * 1.9);
       ctx.stroke();
 
-      // Stainless steel kettle body (2.5D dome/cylinder)
       const bodyGrad = ctx.createLinearGradient(cx - 18, potY, cx + 18, potY);
       bodyGrad.addColorStop(0, "#b0bec5");
       bodyGrad.addColorStop(0.4, "#eceff1");
@@ -957,7 +1001,6 @@
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Kettle lid & knob
       ctx.beginPath();
       ctx.ellipse(cx, potY - 10, 10, 3.5, 0, 0, Math.PI * 2);
       ctx.fillStyle = "#cfd8dc";
@@ -971,10 +1014,8 @@
       ctx.fillStyle = "#212121";
       ctx.fill();
 
-      // Steam rising from the spout!
       drawSteam(cx - 24, potY - 14, t, 0.85);
 
-      // Matching label strip
       roundRect(x + 4, y + h - 24, w - 8, 21, 4, "#fff3d6", "#1c2226", 1.8);
       ctx.fillStyle = "#1f1106";
       ctx.font = '900 16px "PingFang HK", "Microsoft JhengHei", sans-serif';
@@ -984,10 +1025,8 @@
     }
 
     function drawKitchenFurniture(t) {
-      // --- TOP COUNTER ROW (x: 20 to 615, y: 112) ---
       drawSteelCounter(20, 112, 595, 100);
 
-      // 1. Chopping board + sliced lemon (top-left)
       roundRect(32, 124, 92, 54, 6, "#d49a59", "#5c3614", 2.2);
       ctx.fillStyle = "#5c3614";
       ctx.beginPath();
@@ -1009,7 +1048,6 @@
         ctx.fill();
       }
 
-      // 2. Sink & Clean Plates Stack
       roundRect(136, 120, 116, 62, 6, "#9aa5ad", "#2b3036", 2.2);
       roundRect(144, 127, 52, 48, 4, "#7a868f", "#3a434a", 1.8);
       ctx.strokeStyle = "#e8eef2";
@@ -1026,18 +1064,13 @@
         drawPlate(222, 155 - i * 4, 17, false);
       }
 
-      // 3. Ingredient Crates (菠蘿包, 檸檬, 牛油)
       drawIngredientCrate(262, 114, 86, 74, "菠蘿包", "bun");
       drawIngredientCrate(354, 114, 86, 74, "檸檬", "lemon");
       drawIngredientCrate(446, 114, 86, 74, "牛油", "butter");
-
-      // 4. Redesigned 2.5D HK Tea Pot Station (茶煲)
       drawTeaPotStation(538, 114, 70, 74, t);
 
-      // --- LEFT WALL COUNTER (v0.3: Shortened so D-pad sits in clean open floor) ---
       drawSteelCounter(20, 216, 86, 266);
 
-      // Extra chopping board on left counter
       roundRect(32, 232, 62, 64, 6, "#d49a59", "#5c3614", 2.2);
       ctx.fillStyle = "#eceff1";
       ctx.strokeStyle = "#263238";
@@ -1052,7 +1085,6 @@
       ctx.stroke();
       roundRect(36, 246, 12, 10, 2, "#3e2723");
 
-      // Toaster / Oven box
       roundRect(30, 312, 66, 62, 6, "#d7ccc8", "#3e2723", 2.2);
       roundRect(38, 320, 50, 26, 4, "#ff8a65", "#4e342e", 1.8);
       ctx.fillStyle = "#2b1d14";
@@ -1060,7 +1092,6 @@
       ctx.textAlign = "center";
       ctx.fillText("焗爐", 63, 364);
 
-      // Clean Cup Stack
       for (let i = 0; i < 3; i++) {
         ctx.beginPath();
         ctx.arc(62, 424 - i * 4, 13, 0, Math.PI * 2);
@@ -1071,10 +1102,8 @@
         ctx.stroke();
       }
 
-      // --- BOTTOM STOVE & WOK ROW ---
       drawSteelCounter(188, 586, 372, 114);
 
-      // Stove 1: Boiling Noodles Pot (公仔麵)
       roundRect(210, 598, 108, 76, 8, "#37474f", "#1c2428", 2.5);
       ctx.beginPath();
       ctx.arc(264, 636, 32, 0, Math.PI * 2);
@@ -1088,7 +1117,6 @@
       drawProgressBar(222, 576, 84, 12, 0.72, "#66bb6a");
       drawSpeechBubble(264, 568, "公仔麵", "#fff9e6", "#2b1d14", "#2b1d14", 13);
 
-      // Stove 2: Wok on Fire! (火警！燶咗！)
       roundRect(344, 598, 108, 76, 8, "#37474f", "#1c2428", 2.5);
       ctx.strokeStyle = "#212121";
       ctx.lineWidth = 9;
@@ -1110,7 +1138,6 @@
       drawSpeechBubble(365, 566, "燶咗！", "#fff3e0", "#c62828", "#c62828", 14);
       drawSpeechBubble(432, 542 + Math.sin(t * 10) * 2, "火警！", "#ffebee", "#b71c1c", "#b71c1c", 15);
 
-      // Fire Extinguisher (滅火筒)
       drawFireExtinguisher(504, 634);
     }
 
@@ -1489,7 +1516,7 @@
     }
 
     // =========================================================================
-    // TOP ARCADE HUD (Time, Score, Stars, Order Tickets, Controls)
+    // TOP ARCADE HUD
     // =========================================================================
 
     function drawHUD(t) {
@@ -1498,7 +1525,6 @@
       ctx.fillStyle = "#33201b";
       ctx.fillRect(0, 86, LOGICAL_W, 6);
 
-      // Version Pill (Top-left)
       roundRect(14, 14, 70, 28, 8, "#c83e2b", "#ffab91", 2);
       ctx.fillStyle = "#ffffff";
       ctx.font = '900 14px "PingFang HK", sans-serif';
@@ -1510,7 +1536,6 @@
       ctx.font = '800 13px "PingFang HK", sans-serif';
       ctx.fillText("早市試閱", 49, 62);
 
-      // Timer Box
       roundRect(96, 16, 156, 56, 10, "#2b1b14", "#8d6e63", 2.2);
       ctx.fillStyle = "#ffcc80";
       ctx.font = '800 14px "PingFang HK", sans-serif';
@@ -1520,7 +1545,6 @@
       ctx.font = '900 28px "PingFang HK", monospace';
       ctx.fillText("02:18", 150, 46);
 
-      // Score Box
       roundRect(264, 16, 150, 56, 10, "#2b1b14", "#8d6e63", 2.2);
       ctx.fillStyle = "#ffcc80";
       ctx.font = '800 14px "PingFang HK", sans-serif';
@@ -1529,14 +1553,12 @@
       ctx.font = '900 28px "PingFang HK", monospace';
       ctx.fillText("540", 322, 46);
 
-      // Star Progress Meter
       roundRect(426, 20, 156, 48, 10, "#2b1b14", "#8d6e63", 2);
       drawProgressBar(438, 42, 132, 10, 0.72, "#ffca28", "#4e342e");
       drawStar(464, 38, 13, 6, true);
       drawStar(504, 38, 13, 6, true);
       drawStar(544, 38, 13, 6, false);
 
-      // Order Tickets (落單紙)
       const tickets = [
         { name: "菠蘿油", type: "bun", ratio: 0.85, color: "#66bb6a" },
         { name: "凍檸茶", type: "tea", ratio: 0.62, color: "#ffb74d" },
@@ -1576,7 +1598,6 @@
         }
       });
 
-      // Top-Right Utility Buttons
       const btns = [
         { x: 1094, label: "❚❚", sub: "暫停", bg: "#d7a86e", text: "#2b1d14" },
         { x: 1154, label: "i", sub: "食譜", bg: "#d7a86e", text: "#2b1d14" },
@@ -1602,7 +1623,7 @@
     }
 
     // =========================================================================
-    // MOBILE TOUCH CONTROLS OVERLAY (v0.3: Zero overlap with counters or booths)
+    // MOBILE TOUCH CONTROLS OVERLAY
     // =========================================================================
 
     function drawTouchControls() {
@@ -1611,7 +1632,6 @@
       ctx.save();
       ctx.globalAlpha = 0.86;
 
-      // Left D-Pad (sits cleanly in open floor below shortened left counter)
       const cx = 104, cy = 602;
       const btnSize = 46;
       const dirs = [
@@ -1635,8 +1655,6 @@
         ctx.fillText(d.sym, cx + d.dx, cy + d.dy + 1);
       });
 
-      // Right Action Buttons (shifted into open tile aisle, clear of all booths)
-      // DASH button
       ctx.beginPath();
       ctx.arc(846, 624, 42, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(46, 125, 91, 0.9)";
@@ -1652,7 +1670,6 @@
       ctx.font = '800 11px sans-serif';
       ctx.fillText("DASH", 846, 635);
 
-      // ACTION button
       ctx.beginPath();
       ctx.arc(960, 606, 50, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(211, 47, 47, 0.92)";
