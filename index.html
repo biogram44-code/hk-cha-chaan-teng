@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="港式茶餐廳" />
-  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v1.4</title>
+  <title>港式茶餐廳大作戰 HK Cha Chaan Teng — v1.5</title>
   <style>
     * {
       box-sizing: border-box;
@@ -112,13 +112,13 @@
 
   <script>
     // =========================================================================
-    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v1.4
-    // Stage 1 Breakfast + Stage 2 Lunch + Stage 3 Tea Time (Dishwashing)
-    // + Single-Game Upgrades + Customer Responses & Visual Polish
-    // Fixed logical resolution: 1280 x 720 (16:9) with crisp HiDPI scaling
+    // 港式茶餐廳大作戰 (HK Cha Chaan Teng) — v1.5
+    // Stages 1–4 (Breakfast, Lunch, Tea Time, Dinner) + Dishwashing Basin
+    // next to Dirty Dishes + Option 2 Timing (02:45 & +5s/order in Stages 3–4)
+    // + Single-Game Upgrades + Audio-Ready Customer Reactions
     // =========================================================================
 
-    const VERSION = "v1.4";
+    const VERSION = "v1.5";
     const LOGICAL_W = 1280;
     const LOGICAL_H = 720;
 
@@ -167,7 +167,7 @@
     resizeCanvas();
 
     // =========================================================================
-    // PERSISTENT SAVE DATA (Preserves v1.2/v1.3 Stars, High Scores + Wallet)
+    // PERSISTENT SAVE DATA (Preserves v1.2–v1.4 Stars, High Scores + Wallet)
     // =========================================================================
 
     const SAVE_KEY = "hk_cct_save_v1_2";
@@ -178,6 +178,8 @@
       s2Best: 0,
       s3Stars: 0,
       s3Best: 0,
+      s4Stars: 0,
+      s4Best: 0,
       bankedPoints: 0
     };
 
@@ -264,7 +266,7 @@
     }
 
     // =========================================================================
-    // WEB AUDIO ENGINE (iOS Playback Channel + Auto-Pause in Background)
+    // WEB AUDIO ENGINE + FUTURE CUSTOM VOICE HOOK (Option 2 Ready)
     // =========================================================================
 
     let audioCtx = null;
@@ -276,6 +278,28 @@
 
     const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
     let wakeAudioEl = null;
+
+    // Placeholder map for custom voice recordings (.mp3 / .m4a) you add later
+    const CUSTOM_VOICE_CLIPS = {
+      shout: [],   // e.g. ["audio/shout1.m4a", "audio/shout2.m4a"]
+      happy: [],   // e.g. ["audio/happy1.m4a"]
+      timeout: []  // e.g. ["audio/timeout1.m4a"]
+    };
+
+    function playCustomerVoiceCue(mood) {
+      if (!isAudioOn) return;
+      const list = CUSTOM_VOICE_CLIPS[mood];
+      if (Array.isArray(list) && list.length > 0) {
+        try {
+          const src = list[Math.floor(Math.random() * list.length)];
+          const clip = new Audio(src);
+          clip.playsInline = true;
+          clip.play().catch(() => {});
+          return;
+        } catch (e) {}
+      }
+      if (mood === "shout") SFX.shout();
+    }
 
     const MELODY = [
       523.25, 0, 659.25, 587.33, 659.25, 783.99, 0, 659.25,
@@ -427,6 +451,7 @@
     };
 
     function getStageBgmInterval() {
+      if (currentStage === 4) return 140;
       if (currentStage === 3) return 146;
       if (currentStage === 2) return 152;
       return 165;
@@ -493,11 +518,11 @@
     }
 
     // =========================================================================
-    // STAGE CONFIGURATIONS (Stage 1: Breakfast | Stage 2: Lunch | Stage 3: Tea Time)
+    // STAGE CONFIGURATIONS (Stages 1–4)
+    // Option 2 Timing: Stages 1–2 = 150s (02:30) | Stages 3–4 = 165s (02:45) +5s/order
     // =========================================================================
 
-    const SHIFT_DURATION = 150; // 2:30
-    const MAX_PLATES_STAGE3 = 4;
+    const MAX_PLATES_WASHING = 4;
 
     const STAGE_CONFIGS = {
       1: {
@@ -510,6 +535,7 @@
         neonText: "#ff80ab",
         tileGreen: "#62b58f",
         headband: "#d32f2f",
+        shiftDuration: 150,
         hasDishwashing: false,
         starThresholds: [300, 600, 900],
         spawnFast: 4.5,
@@ -521,6 +547,7 @@
           left1: { give: "raw_noodles", label: "公仔麵", fontSize: 16 },
           left2: { give: "raw_bread", label: "方包", fontSize: 16 }
         },
+        teaLabel: "茶煲",
         potLabel: "煮麵煲",
         wokLabel: "炸鑊",
         dishes: {
@@ -546,6 +573,7 @@
         neonText: "#ffe57f",
         tileGreen: "#529e7d",
         headband: "#e65100",
+        shiftDuration: 150,
         hasDishwashing: false,
         starThresholds: [400, 750, 1100],
         spawnFast: 4.0,
@@ -557,6 +585,7 @@
           left1: { give: "raw_fish", label: "魚柳", fontSize: 16 },
           left2: { give: "raw_hofun", label: "河粉+牛", fontSize: 15 }
         },
+        teaLabel: "茶煲",
         potLabel: "煮煲",
         wokLabel: "炒鑊",
         dishes: {
@@ -584,6 +613,7 @@
         neonText: "#b2ebf2",
         tileGreen: "#4b8ea3",
         headband: "#00838f",
+        shiftDuration: 165, // Option 2: 02:45
         hasDishwashing: true,
         starThresholds: [450, 850, 1250],
         spawnFast: 3.8,
@@ -595,19 +625,60 @@
           left1: { give: "raw_mac", label: "通粉", fontSize: 16 },
           left2: { give: "raw_bread", label: "方包", fontSize: 16 }
         },
+        teaLabel: "冰茶煲",
         potLabel: "煮煲",
         wokLabel: "炸鑊",
         dishes: {
-          egg_tart:     { name: "酥皮蛋撻", points: 115, timeLimit: 44 },
-          red_bean_ice: { name: "紅豆冰", points: 130, timeLimit: 48 },
-          kaya_toast:   { name: "咖央西多士", points: 140, timeLimit: 50 },
-          borscht_mac:  { name: "羅宋湯通粉", points: 125, timeLimit: 46 }
+          egg_tart:     { name: "酥皮蛋撻", points: 115, timeLimit: 49 }, // +5s
+          red_bean_ice: { name: "紅豆冰", points: 130, timeLimit: 53 },   // +5s
+          kaya_toast:   { name: "咖央西多士", points: 140, timeLimit: 55 }, // +5s
+          borscht_mac:  { name: "羅宋湯通粉", points: 125, timeLimit: 51 }  // +5s
         },
         recipes: [
           { id: "egg_tart",     title: "1. 酥皮蛋撻", desc: "蛋撻皮 → 焗爐 → 出餐位" },
-          { id: "red_bean_ice", title: "2. 紅豆冰", desc: "紅豆 → 砧板搗碎 → 茶煲加冰奶 → 出餐位" },
+          { id: "red_bean_ice", title: "2. 紅豆冰", desc: "紅豆 → 砧板搗碎 → 冰茶煲 → 出餐位" },
           { id: "kaya_toast",   title: "3. 咖央西多士", desc: "方包 → 炸鑊 (小心火警!) → 咖央箱加醬 → 出餐位" },
-          { id: "borscht_mac",  title: "4. 羅宋湯通粉", desc: "通粉 → 煮煲 → 出餐位  |  🧽 污糟碟要放去左上洗碗！" }
+          { id: "borscht_mac",  title: "4. 羅宋湯通粉", desc: "通粉 → 煮煲 → 出餐位  |  🧽 污糟碟放隔籬洗碗槽！" }
+        ]
+      },
+      4: {
+        num: 4,
+        badge: "第4關",
+        shortTitle: "第 4 關：晚市",
+        title: "第 4 關：晚市小菜 (洗碗挑戰)",
+        neonSign: "晚市小菜",
+        neonColor: "#ff5252",
+        neonText: "#ffd180",
+        tileGreen: "#6d4c5b",
+        headband: "#ad1457",
+        shiftDuration: 165, // Option 2: 02:45
+        hasDishwashing: true,
+        starThresholds: [500, 950, 1400],
+        spawnFast: 3.6,
+        spawnNormal: 6.8,
+        crates: {
+          top1: { give: "raw_steak", label: "牛扒", fontSize: 18 },
+          top2: { give: "raw_chicken", label: "豉油雞", fontSize: 17 },
+          top3: { give: "pepper_sauce", label: "黑椒汁", fontSize: 17 },
+          left1: { give: "raw_porkpot", label: "火腩煲料", fontSize: 15 },
+          left2: { give: "raw_sataypot", label: "肥牛粉絲", fontSize: 15 }
+        },
+        teaLabel: "茶煲",
+        potLabel: "煲仔爐",
+        wokLabel: "鐵板鑊",
+        dishes: {
+          pepper_steak: { name: "鐵板黑椒牛扒", points: 145, timeLimit: 55 },
+          pork_claypot: { name: "枝竹火腩煲", points: 135, timeLimit: 53 },
+          satay_vermi:  { name: "沙嗲肥牛粉絲煲", points: 135, timeLimit: 53 },
+          soy_chicken:  { name: "斬料豉油雞", points: 125, timeLimit: 50 },
+          yuenyeung:    { name: "凍鴛鴦", points: 105, timeLimit: 47 }
+        },
+        recipes: [
+          { id: "pepper_steak", title: "1. 鐵板黑椒牛扒", desc: "牛扒 → 鐵板鑊 (小心火警!) → 黑椒汁箱 → 出餐位" },
+          { id: "pork_claypot", title: "2. 枝竹火腩煲", desc: "火腩煲料 → 煲仔爐 → 出餐位" },
+          { id: "satay_vermi",  title: "3. 沙嗲肥牛粉絲煲", desc: "肥牛粉絲 → 煲仔爐 → 出餐位" },
+          { id: "soy_chicken",  title: "4. 斬料豉油雞", desc: "豉油雞 → 砧板斬件3下 → 出餐位" },
+          { id: "yuenyeung",    title: "5. 凍鴛鴦", desc: "茶煲直接沖泡 (免加料) → 拿 凍鴛鴦 → 出餐位" }
         ]
       }
     };
@@ -650,8 +721,20 @@
       kaya_toast: "咖央西多士",
       raw_mac: "通粉",
       borscht_mac: "羅宋湯通粉",
-      dirty_plate: "污糟碟",
+      // Stage 4
+      raw_steak: "牛扒",
+      seared_steak: "煎牛扒",
+      pepper_sauce: "黑椒汁",
+      pepper_steak: "鐵板黑椒牛扒",
+      raw_porkpot: "火腩煲料",
+      pork_claypot: "枝竹火腩煲",
+      raw_sataypot: "肥牛粉絲",
+      satay_vermi: "沙嗲肥牛粉絲煲",
+      raw_chicken: "豉油雞",
+      soy_chicken: "斬料豉油雞",
+      yuenyeung: "凍鴛鴦",
       // Shared
+      dirty_plate: "污糟碟",
       burnt: "燶咗食物",
       extinguisher: "滅火筒"
     };
@@ -669,7 +752,7 @@
       "正呀！",
       "水準一流！",
       "唔該晒！",
-      "好香口！"
+      "夠鑊氣！"
     ];
 
     const CUSTOMER_TIMEOUT_LINES = [
@@ -682,7 +765,7 @@
     let gameState = "title"; // "title" | "playing" | "paused" | "recipe" | "gameover"
     let prevStateBeforeRecipe = "playing";
 
-    let timeLeft = SHIFT_DURATION;
+    let timeLeft = 150;
     let score = 0;
     let combo = 0;
     let maxCombo = 0;
@@ -691,8 +774,8 @@
     let orderSpawnTimer = 1.0;
     let customerShoutTimer = 2.0;
 
-    // Dishwashing state (active in Stage 3+)
-    let cleanPlates = MAX_PLATES_STAGE3;
+    // Dishwashing state (active in Stages 3 & 4)
+    let cleanPlates = MAX_PLATES_WASHING;
     let dirtyPlatesAtPass = 0;
 
     let orders = [];
@@ -713,7 +796,11 @@
     };
 
     const stations = {
-      sink:        { x: 32, y: 120, w: 104, h: 62, washing: false, washProgress: 0 },
+      // Top-left sink dedicated to discarding unwanted food
+      sink:        { x: 32, y: 120, w: 104, h: 62 },
+      // Bottom-right wash basin right beside the dirty plate return tray (Stages 3 & 4)
+      washBasin:   { x: 534, y: 492, w: 92, h: 86, washing: false, washProgress: 0 },
+
       chopBoard:   { x: 148, y: 124, w: 104, h: 54, item: null, progress: 0 },
       crateTop1:   { x: 262, y: 114, w: 86, h: 74 },
       crateTop2:   { x: 354, y: 114, w: 86, h: 74 },
@@ -724,9 +811,9 @@
       crateLeft2:  { x: 26, y: 302, w: 74, h: 72 },
       oven:        { x: 26, y: 382, w: 74, h: 74, state: "idle", progress: 0, cookTime: 2.2 },
 
-      noodlePot:   { x: 210, y: 598, w: 108, h: 76, state: "idle", progress: 0, cookTime: 3.0 },
-      wok:         { x: 344, y: 598, w: 108, h: 76, state: "idle", progress: 0, burnProgress: 0, cookTime: 3.0, burnTime: 6.0, fireAlarmTimer: 0 },
-      extinguisher:{ x: 476, y: 598, w: 68, h: 76, present: true },
+      noodlePot:   { x: 204, y: 598, w: 106, h: 76, state: "idle", progress: 0, cookTime: 3.0, dishType: null },
+      wok:         { x: 334, y: 598, w: 106, h: 76, state: "idle", progress: 0, burnProgress: 0, cookTime: 3.0, burnTime: 6.0, fireAlarmTimer: 0 },
+      extinguisher:{ x: 462, y: 598, w: 66, h: 76, present: true },
 
       pass:        { x: 636, y: 112, w: 76, h: 524 },
       dirtyReturn: { x: 636, y: 476, w: 76, h: 116 }
@@ -751,22 +838,30 @@
       { x: 1056, y: 540, dish: null, dishTimer: 0, speech: "", speechTimer: 0, speechMood: "neutral", top: { shirt: "#ffb74d", hair: "#2b1d14" }, bot: null }
     ];
 
-    const COLLIDERS = [
+    const BASE_COLLIDERS = [
       { x: 0, y: 0, w: 1280, h: 92 },
       { x: 20, y: 112, w: 595, h: 100 },
       { x: 20, y: 212, w: 86, h: 270 },
-      { x: 188, y: 586, w: 372, h: 114 },
+      { x: 184, y: 586, w: 358, h: 114 },
       { x: 630, y: 92, w: 86, h: 628 },
       { x: -20, y: 0, w: 20, h: 720 },
       { x: 0, y: 720, w: 1280, h: 20 }
     ];
+
+    function getActiveColliders() {
+      const cfg = STAGE_CONFIGS[currentStage];
+      if (!cfg.hasDishwashing) return BASE_COLLIDERS;
+      return [
+        ...BASE_COLLIDERS,
+        { x: stations.washBasin.x, y: stations.washBasin.y, w: stations.washBasin.w, h: stations.washBasin.h }
+      ];
+    }
 
     function startStage(stageNum, consumeSelectedUpgrades = false) {
       currentStage = stageNum;
       recipeTabStage = stageNum;
       const cfg = STAGE_CONFIGS[currentStage];
 
-      // Handle single-game upgrades
       if (consumeSelectedUpgrades) {
         const cost = getSelectedUpgradeCost();
         if (cost > 0 && cost <= saveData.bankedPoints) {
@@ -782,10 +877,9 @@
         activeUpgrades = { fastCook: false, slowBurn: false, fastMove: false };
       }
 
-      // Adjust pass hitbox height for Stage 3 dirty plate return section
       stations.pass.h = cfg.hasDishwashing ? 356 : 524;
 
-      timeLeft = SHIFT_DURATION;
+      timeLeft = cfg.shiftDuration;
       score = 0;
       combo = 0;
       maxCombo = 0;
@@ -794,7 +888,7 @@
       orderSpawnTimer = 0.5;
       customerShoutTimer = 2.0;
 
-      cleanPlates = MAX_PLATES_STAGE3;
+      cleanPlates = MAX_PLATES_WASHING;
       dirtyPlatesAtPass = 0;
 
       orders = [];
@@ -811,8 +905,8 @@
       chef.dashCooldown = 0;
       chef.holding = null;
 
-      stations.sink.washing = false;
-      stations.sink.washProgress = 0;
+      stations.washBasin.washing = false;
+      stations.washBasin.washProgress = 0;
       stations.chopBoard.item = null;
       stations.chopBoard.progress = 0;
       stations.teaPot.state = "idle";
@@ -821,6 +915,7 @@
       stations.oven.progress = 0;
       stations.noodlePot.state = "idle";
       stations.noodlePot.progress = 0;
+      stations.noodlePot.dishType = null;
       stations.wok.state = "idle";
       stations.wok.progress = 0;
       stations.wok.burnProgress = 0;
@@ -830,7 +925,8 @@
       waiter.y = 380;
       waiter.state = "idle";
       waiter.carrying = null;
-      waiter.speech = currentStage === 3 ? "下午茶開市！" : (currentStage === 2 ? "午市開波！" : "開市啦！");
+      const startLines = { 1: "開市啦！", 2: "午市開波！", 3: "下午茶開市！", 4: "晚市開爐！" };
+      waiter.speech = startLines[currentStage] || "開市啦！";
       waiter.speechTimer = 2.5;
 
       booths.forEach(b => {
@@ -878,6 +974,7 @@
       b.speech = lines[Math.floor(Math.random() * lines.length)];
       b.speechMood = mood;
       b.speechTimer = duration;
+      playCustomerVoiceCue(mood);
     }
 
     // =========================================================================
@@ -963,63 +1060,51 @@
         return;
       }
 
-      // 2. Title Screen (3 Stage Cards + 3 Single-Game Upgrade Toggles)
+      // 2. Title Screen (4 Stage Cards + 3 Single-Game Upgrade Toggles)
       if (gameState === "title") {
-        // Stage 1 Card
-        if (lx >= 120 && lx <= 452 && ly >= 180 && ly <= 428) {
-          startStage(1, true);
-          return;
-        }
-        // Stage 2 Card
-        if (lx >= 474 && lx <= 806 && ly >= 180 && ly <= 428) {
-          if (saveData.s1Stars >= 1) {
-            startStage(2, true);
-          } else {
-            SFX.wrong();
-            showToast("🔒 請先喺「第1關：早市」攞到至少 1 粒星解鎖第2關！", 2400);
+        if (ly >= 178 && ly <= 428) {
+          if (lx >= 108 && lx <= 362) { startStage(1, true); return; }
+          if (lx >= 376 && lx <= 630) {
+            if (saveData.s1Stars >= 1) startStage(2, true);
+            else { SFX.wrong(); showToast("🔒 請先喺「第1關：早市」攞到至少 1 粒星解鎖第2關！", 2400); }
+            return;
           }
-          return;
-        }
-        // Stage 3 Card
-        if (lx >= 828 && lx <= 1160 && ly >= 180 && ly <= 428) {
-          if (saveData.s2Stars >= 1) {
-            startStage(3, true);
-          } else {
-            SFX.wrong();
-            showToast("🔒 請先喺「第2關：午市」攞到至少 1 粒星解鎖第3關！", 2400);
+          if (lx >= 644 && lx <= 898) {
+            if (saveData.s2Stars >= 1) startStage(3, true);
+            else { SFX.wrong(); showToast("🔒 請先喺「第2關：午市」攞到至少 1 粒星解鎖第3關！", 2400); }
+            return;
           }
-          return;
+          if (lx >= 912 && lx <= 1166) {
+            if (saveData.s3Stars >= 1) startStage(4, true);
+            else { SFX.wrong(); showToast("🔒 請先喺「第3關：下午茶」攞到至少 1 粒星解鎖第4關！", 2400); }
+            return;
+          }
         }
 
         // Single-Game Upgrade Toggles
         if (ly >= 492 && ly <= 638) {
-          if (lx >= 140 && lx <= 460) { toggleUpgradeSelection("fastCook"); return; }
-          if (lx >= 480 && lx <= 800) { toggleUpgradeSelection("slowBurn"); return; }
-          if (lx >= 820 && lx <= 1140) { toggleUpgradeSelection("fastMove"); return; }
+          if (lx >= 132 && lx <= 456) { toggleUpgradeSelection("fastCook"); return; }
+          if (lx >= 478 && lx <= 802) { toggleUpgradeSelection("slowBurn"); return; }
+          if (lx >= 824 && lx <= 1148) { toggleUpgradeSelection("fastMove"); return; }
         }
         return;
       }
 
       // 3. Paused Screen
       if (gameState === "paused") {
-        if (lx >= 510 && lx <= 770 && ly >= 305 && ly <= 368) {
-          gameState = "playing";
-        }
-        if (lx >= 510 && lx <= 770 && ly >= 384 && ly <= 447) {
-          startStage(currentStage, false);
-        }
-        if (lx >= 510 && lx <= 770 && ly >= 463 && ly <= 526) {
-          gameState = "title";
-        }
+        if (lx >= 510 && lx <= 770 && ly >= 305 && ly <= 368) gameState = "playing";
+        if (lx >= 510 && lx <= 770 && ly >= 384 && ly <= 447) startStage(currentStage, false);
+        if (lx >= 510 && lx <= 770 && ly >= 463 && ly <= 526) gameState = "title";
         return;
       }
 
-      // 4. Recipe Manual (Stage tabs + click elsewhere to close)
+      // 4. Recipe Manual (4 Stage tabs + click elsewhere to close)
       if (gameState === "recipe") {
         if (ly >= 152 && ly <= 188) {
-          if (lx >= 380 && lx <= 536) { recipeTabStage = 1; SFX.pick(); return; }
-          if (lx >= 562 && lx <= 718) { recipeTabStage = 2; SFX.pick(); return; }
-          if (lx >= 744 && lx <= 900) { recipeTabStage = 3; SFX.pick(); return; }
+          if (lx >= 312 && lx <= 462) { recipeTabStage = 1; SFX.pick(); return; }
+          if (lx >= 478 && lx <= 628) { recipeTabStage = 2; SFX.pick(); return; }
+          if (lx >= 644 && lx <= 794) { recipeTabStage = 3; SFX.pick(); return; }
+          if (lx >= 810 && lx <= 960) { recipeTabStage = 4; SFX.pick(); return; }
         }
         gameState = prevStateBeforeRecipe;
         return;
@@ -1032,13 +1117,10 @@
           return;
         }
         if (lx >= 660 && lx <= 920 && ly >= 502 && ly <= 574) {
-          if (currentStage === 1 && saveData.s1Stars >= 1) {
-            startStage(2, false);
-          } else if (currentStage === 2 && saveData.s2Stars >= 1) {
-            startStage(3, false);
-          } else {
-            gameState = "title";
-          }
+          if (currentStage === 1 && saveData.s1Stars >= 1) startStage(2, false);
+          else if (currentStage === 2 && saveData.s2Stars >= 1) startStage(3, false);
+          else if (currentStage === 3 && saveData.s3Stars >= 1) startStage(4, false);
+          else gameState = "title";
           return;
         }
         return;
@@ -1105,7 +1187,7 @@
     });
 
     // =========================================================================
-    // INTERACTION, COOKING, DISHWASHING & NON-OVERLAPPING FLOOR DROP (v1.4)
+    // INTERACTION, COOKING, RELOCATED WASH BASIN & FLOOR DROP (v1.5)
     // =========================================================================
 
     function getNearestStation() {
@@ -1114,15 +1196,23 @@
       const py = chef.y + chef.facingY * 26;
 
       let bestKey = null;
-      let bestDist = 78;
+      let bestDist = 80;
 
       for (const [key, st] of Object.entries(stations)) {
-        if (key === "dirtyReturn" && !cfg.hasDishwashing) continue;
+        if ((key === "dirtyReturn" || key === "washBasin") && !cfg.hasDishwashing) continue;
 
         const cx = Math.max(st.x, Math.min(px, st.x + st.w));
         const cy = Math.max(st.y, Math.min(py, st.y + st.h));
-        const d = Math.hypot(px - cx, py - cy);
-        const reach = key === "oven" ? 96 : (key === "dirtyReturn" ? 86 : 78);
+        let d = Math.hypot(px - cx, py - cy);
+
+        // Give washBasin & dirtyReturn helpful priority when holding or washing plates
+        if (key === "washBasin" && (chef.holding === "dirty_plate" || st.washing)) {
+          d -= 16;
+        } else if (key === "dirtyReturn" && !chef.holding && dirtyPlatesAtPass > 0) {
+          d -= 12;
+        }
+
+        const reach = key === "oven" ? 96 : (key === "washBasin" || key === "dirtyReturn" ? 90 : 78);
         if (d < reach && d < bestDist) {
           bestDist = d;
           bestKey = key;
@@ -1152,15 +1242,17 @@
       const st = stations[key];
       const cfg = STAGE_CONFIGS[currentStage];
 
-      // Sink: Discard (Stages 1-2) | Wash Dirty Plates + Discard (Stage 3+)
+      // Top-left sink: dedicated to discarding unwanted items
       if (key === "sink") {
-        if (cfg.hasDishwashing) {
-          if (st.washing && !h) return "洗碗 (互動)";
-          if (!st.washing && h === "dirty_plate") return "放落去洗碗";
-          if (!st.washing && h && h !== "extinguisher") return "棄置";
-          return "";
-        }
-        return (h && h !== "extinguisher") ? "棄置" : "";
+        return (h && h !== "extinguisher" && h !== "dirty_plate") ? "棄置" : "";
+      }
+
+      // Bottom-right wash basin next to dirty plate tray (Stages 3 & 4)
+      if (key === "washBasin") {
+        if (!cfg.hasDishwashing) return "";
+        if (st.washing && !h) return "洗碗 (互動)";
+        if (!st.washing && h === "dirty_plate") return "放落去洗碗";
+        return "";
       }
 
       if (key === "dirtyReturn") {
@@ -1183,6 +1275,7 @@
         if (currentStage === 1 && h === "fried_toast") return "加牛油→西多士!";
         if (currentStage === 2 && h === "baked_rice") return "加豬扒→焗豬扒飯!";
         if (currentStage === 3 && h === "fried_toast") return "加咖央→咖央西多士!";
+        if (currentStage === 4 && h === "seared_steak") return "淋黑椒汁→黑椒牛扒!";
         return "";
       }
       if (key === "crateLeft1") return !h ? `拿 ${cfg.crates.left1.label}` : "";
@@ -1197,10 +1290,14 @@
           if (!st.item && h === "raw_charsiu") return "放上 叉燒";
           if (st.item === "raw_charsiu") return "切叉燒 (互動)";
           if (st.item === "chopped_charsiu" && !h) return "拿 叉燒粒";
-        } else {
+        } else if (currentStage === 3) {
           if (!st.item && h === "raw_redbean") return "放上 紅豆";
           if (st.item === "raw_redbean") return "搗碎紅豆 (互動)";
           if (st.item === "prepped_redbean" && !h) return "拿 碎紅豆";
+        } else {
+          if (!st.item && h === "raw_chicken") return "放上 豉油雞";
+          if (st.item === "raw_chicken") return "斬豉油雞 (互動)";
+          if (st.item === "soy_chicken" && !h) return "拿 斬料豉油雞";
         }
         return "";
       }
@@ -1212,9 +1309,12 @@
         } else if (currentStage === 2) {
           if (st.state === "idle" && !h) return "沖 凍奶茶";
           if (st.state === "done" && !h) return "拿 凍奶茶";
-        } else {
+        } else if (currentStage === 3) {
           if (st.state === "idle" && h === "prepped_redbean") return "整 紅豆冰";
           if (st.state === "done" && !h) return "拿 紅豆冰";
+        } else {
+          if (st.state === "idle" && !h) return "沖 凍鴛鴦";
+          if (st.state === "done" && !h) return "拿 凍鴛鴦";
         }
         return "";
       }
@@ -1228,7 +1328,7 @@
           if (st.state === "idle" && h === "raw_rice") return "焗 白飯";
           if (st.state === "done" && !h) return "拿 焗飯底";
           if (st.state === "done" && h === "raw_pork") return "加豬扒→焗豬扒飯!";
-        } else {
+        } else if (currentStage === 3) {
           if (st.state === "idle" && h === "raw_tart") return "焗 蛋撻";
           if (st.state === "done" && !h) return "拿 酥皮蛋撻";
         }
@@ -1243,9 +1343,13 @@
           if (st.state === "idle" && h === "raw_fish") return "煮 粟米魚柳";
           if (st.state === "done" && !h) return "拿 粟米魚柳";
           if (st.state === "done" && h === "raw_rice") return "加白飯→粟米斑塊飯!";
-        } else {
+        } else if (currentStage === 3) {
           if (st.state === "idle" && h === "raw_mac") return "煮 羅宋湯通粉";
           if (st.state === "done" && !h) return "拿 羅宋湯通粉";
+        } else {
+          if (st.state === "idle" && h === "raw_porkpot") return "煲 枝竹火腩煲";
+          if (st.state === "idle" && h === "raw_sataypot") return "煲 沙嗲肥牛粉絲煲";
+          if (st.state === "done" && !h) return `拿 ${ITEM_LABELS[st.dishType] || "煲仔菜"}`;
         }
         return "";
       }
@@ -1259,10 +1363,14 @@
         } else if (currentStage === 2) {
           if (st.state === "idle" && h === "raw_hofun") return "炒 乾炒牛河";
           if (st.state === "done" && !h) return "拿 乾炒牛河";
-        } else {
+        } else if (currentStage === 3) {
           if (st.state === "idle" && h === "raw_bread") return "炸 西多士";
           if (st.state === "done" && !h) return "拿 炸多士";
           if (st.state === "done" && h === "kaya") return "加咖央→咖央西多士!";
+        } else {
+          if (st.state === "idle" && h === "raw_steak") return "煎 牛扒";
+          if (st.state === "done" && !h) return "拿 煎牛扒";
+          if (st.state === "done" && h === "pepper_sauce") return "淋黑椒汁→黑椒牛扒!";
         }
         return "";
       }
@@ -1294,7 +1402,9 @@
 
     function findNonOverlappingFloorSpot(startX, startY) {
       const minDist = 48;
-      const clampX = (v) => Math.max(134, Math.min(598, v));
+      const cfg = STAGE_CONFIGS[currentStage];
+      const maxX = cfg.hasDishwashing ? 504 : 598;
+      const clampX = (v) => Math.max(134, Math.min(maxX, v));
       const clampY = (v) => Math.max(242, Math.min(554, v));
 
       let x = clampX(startX);
@@ -1385,8 +1495,18 @@
 
       const st = stations[key];
 
-      // 1. Sink (Wash dirty plates in Stage 3+ OR discard unwanted food)
+      // 1. Top-Left Sink (Discard unwanted food)
       if (key === "sink") {
+        if (h && h !== "extinguisher" && h !== "dirty_plate") {
+          chef.holding = null;
+          SFX.drop();
+          addPopup(st.x + 52, st.y, "已棄置", "#cfd8dc");
+        }
+        return;
+      }
+
+      // 2. Bottom-Right Wash Basin next to Dirty Plate Return Tray (Stages 3 & 4)
+      if (key === "washBasin") {
         if (cfg.hasDishwashing) {
           if (!st.washing && h === "dirty_plate") {
             st.washing = true;
@@ -1401,22 +1521,17 @@
             if (st.washProgress >= 1) {
               st.washing = false;
               st.washProgress = 0;
-              cleanPlates = Math.min(MAX_PLATES_STAGE3, cleanPlates + 1);
+              cleanPlates = Math.min(MAX_PLATES_WASHING, cleanPlates + 1);
               SFX.bell();
-              addPopup(st.x + 52, st.y, "洗乾淨！碟 +1", "#81d4fa");
+              addPopup(st.x + 46, st.y - 8, "洗乾淨！碟 +1", "#81d4fa");
             }
             return;
           }
         }
-        if (!st.washing && h && h !== "extinguisher" && h !== "dirty_plate") {
-          chef.holding = null;
-          SFX.drop();
-          addPopup(st.x + 52, st.y, "已棄置", "#cfd8dc");
-        }
         return;
       }
 
-      // 2. Dirty Plate Return Tray (Stage 3+)
+      // 3. Dirty Plate Return Tray
       if (key === "dirtyReturn") {
         if (cfg.hasDishwashing && !h && dirtyPlatesAtPass > 0) {
           dirtyPlatesAtPass--;
@@ -1426,7 +1541,7 @@
         return;
       }
 
-      // 3. Ingredient Crates
+      // 4. Ingredient Crates
       if (key === "crateTop1") {
         if (!h) {
           chef.holding = cfg.crates.top1.give;
@@ -1471,6 +1586,10 @@
           chef.holding = "kaya_toast";
           SFX.pick();
           addPopup(chef.x, chef.y - 45, "咖央西多士完成！", "#ffd54f");
+        } else if (currentStage === 4 && h === "seared_steak") {
+          chef.holding = "pepper_steak";
+          SFX.pick();
+          addPopup(chef.x, chef.y - 45, "鐵板黑椒牛扒完成！", "#ffd54f");
         }
         return;
       }
@@ -1491,10 +1610,12 @@
         return;
       }
 
-      // 4. Chopping Board
+      // 5. Chopping Board
       if (key === "chopBoard") {
-        const rawTarget = currentStage === 1 ? "raw_lemon" : (currentStage === 2 ? "raw_charsiu" : "raw_redbean");
-        const doneTarget = currentStage === 1 ? "sliced_lemon" : (currentStage === 2 ? "chopped_charsiu" : "prepped_redbean");
+        const rawMap = { 1: "raw_lemon", 2: "raw_charsiu", 3: "raw_redbean", 4: "raw_chicken" };
+        const doneMap = { 1: "sliced_lemon", 2: "chopped_charsiu", 3: "prepped_redbean", 4: "soy_chicken" };
+        const rawTarget = rawMap[currentStage];
+        const doneTarget = doneMap[currentStage];
         const chopStep = activeUpgrades.fastCook ? 0.52 : 0.35;
 
         if (!st.item && h === rawTarget) {
@@ -1508,7 +1629,8 @@
           if (st.progress >= 1) {
             st.item = doneTarget;
             st.progress = 1;
-            addPopup(st.x + 52, st.y, currentStage === 3 ? "準備好！" : "切好！", "#fff176");
+            const doneMsg = currentStage === 3 ? "準備好！" : (currentStage === 4 ? "斬好！" : "切好！");
+            addPopup(st.x + 52, st.y, doneMsg, "#fff176");
           }
         } else if (st.item === doneTarget && !h) {
           chef.holding = doneTarget;
@@ -1519,225 +1641,153 @@
         return;
       }
 
-      // 5. Tea Pot
+      // 6. Tea Pot
       if (key === "teaPot") {
         if (currentStage === 1) {
           if (st.state === "idle" && h === "sliced_lemon") {
-            st.state = "cooking";
-            st.progress = 0;
-            chef.holding = null;
-            SFX.sizzle();
+            st.state = "cooking"; st.progress = 0; chef.holding = null; SFX.sizzle();
           } else if (st.state === "done" && !h) {
-            chef.holding = "lemon_tea";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "lemon_tea"; st.state = "idle"; st.progress = 0; SFX.pick();
           }
         } else if (currentStage === 2) {
           if (st.state === "idle" && !h) {
-            st.state = "cooking";
-            st.progress = 0;
-            SFX.sizzle();
+            st.state = "cooking"; st.progress = 0; SFX.sizzle();
           } else if (st.state === "done" && !h) {
-            chef.holding = "milk_tea";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "milk_tea"; st.state = "idle"; st.progress = 0; SFX.pick();
+          }
+        } else if (currentStage === 3) {
+          if (st.state === "idle" && h === "prepped_redbean") {
+            st.state = "cooking"; st.progress = 0; chef.holding = null; SFX.sizzle();
+          } else if (st.state === "done" && !h) {
+            chef.holding = "red_bean_ice"; st.state = "idle"; st.progress = 0; SFX.pick();
           }
         } else {
-          if (st.state === "idle" && h === "prepped_redbean") {
-            st.state = "cooking";
-            st.progress = 0;
-            chef.holding = null;
-            SFX.sizzle();
+          if (st.state === "idle" && !h) {
+            st.state = "cooking"; st.progress = 0; SFX.sizzle();
           } else if (st.state === "done" && !h) {
-            chef.holding = "red_bean_ice";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "yuenyeung"; st.state = "idle"; st.progress = 0; SFX.pick();
           }
         }
         return;
       }
 
-      // 6. Oven
+      // 7. Oven
       if (key === "oven") {
         if (currentStage === 1) {
           if (st.state === "idle" && h === "raw_bun") {
-            st.state = "cooking";
-            st.progress = 0;
-            chef.holding = null;
-            SFX.drop();
+            st.state = "cooking"; st.progress = 0; chef.holding = null; SFX.drop();
           } else if (st.state === "done" && !h) {
-            chef.holding = "warm_bun";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "warm_bun"; st.state = "idle"; st.progress = 0; SFX.pick();
           } else if (st.state === "done" && h === "butter") {
-            chef.holding = "pineapple_butter";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "pineapple_butter"; st.state = "idle"; st.progress = 0; SFX.pick();
             addPopup(chef.x, chef.y - 45, "菠蘿油完成！", "#ffd54f");
           }
         } else if (currentStage === 2) {
           if (st.state === "idle" && h === "raw_rice") {
-            st.state = "cooking";
-            st.progress = 0;
-            chef.holding = null;
-            SFX.drop();
+            st.state = "cooking"; st.progress = 0; chef.holding = null; SFX.drop();
           } else if (st.state === "done" && !h) {
-            chef.holding = "baked_rice";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "baked_rice"; st.state = "idle"; st.progress = 0; SFX.pick();
           } else if (st.state === "done" && h === "raw_pork") {
-            chef.holding = "baked_pork_rice";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "baked_pork_rice"; st.state = "idle"; st.progress = 0; SFX.pick();
             addPopup(chef.x, chef.y - 45, "焗豬扒飯完成！", "#ffd54f");
           }
-        } else {
+        } else if (currentStage === 3) {
           if (st.state === "idle" && h === "raw_tart") {
-            st.state = "cooking";
-            st.progress = 0;
-            chef.holding = null;
-            SFX.drop();
+            st.state = "cooking"; st.progress = 0; chef.holding = null; SFX.drop();
           } else if (st.state === "done" && !h) {
-            chef.holding = "egg_tart";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "egg_tart"; st.state = "idle"; st.progress = 0; SFX.pick();
           }
         }
         return;
       }
 
-      // 7. Pot
+      // 8. Pot / Claypot Stove
       if (key === "noodlePot") {
         if (currentStage === 1) {
           if (st.state === "idle" && h === "raw_noodles") {
-            st.state = "cooking";
-            st.progress = 0;
-            chef.holding = null;
-            SFX.sizzle();
+            st.state = "cooking"; st.progress = 0; st.dishType = "satay_noodles"; chef.holding = null; SFX.sizzle();
           } else if (st.state === "done" && !h) {
-            chef.holding = "satay_noodles";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "satay_noodles"; st.state = "idle"; st.progress = 0; st.dishType = null; SFX.pick();
           }
         } else if (currentStage === 2) {
           if (st.state === "idle" && h === "raw_fish") {
-            st.state = "cooking";
-            st.progress = 0;
-            chef.holding = null;
-            SFX.sizzle();
+            st.state = "cooking"; st.progress = 0; st.dishType = "cooked_fish"; chef.holding = null; SFX.sizzle();
           } else if (st.state === "done" && !h) {
-            chef.holding = "cooked_fish";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "cooked_fish"; st.state = "idle"; st.progress = 0; st.dishType = null; SFX.pick();
           } else if (st.state === "done" && h === "raw_rice") {
-            chef.holding = "corn_fish_rice";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "corn_fish_rice"; st.state = "idle"; st.progress = 0; st.dishType = null; SFX.pick();
             addPopup(chef.x, chef.y - 45, "粟米斑塊飯完成！", "#ffd54f");
           }
-        } else {
+        } else if (currentStage === 3) {
           if (st.state === "idle" && h === "raw_mac") {
-            st.state = "cooking";
-            st.progress = 0;
-            chef.holding = null;
-            SFX.sizzle();
+            st.state = "cooking"; st.progress = 0; st.dishType = "borscht_mac"; chef.holding = null; SFX.sizzle();
           } else if (st.state === "done" && !h) {
-            chef.holding = "borscht_mac";
-            st.state = "idle";
-            st.progress = 0;
-            SFX.pick();
+            chef.holding = "borscht_mac"; st.state = "idle"; st.progress = 0; st.dishType = null; SFX.pick();
+          }
+        } else {
+          if (st.state === "idle" && h === "raw_porkpot") {
+            st.state = "cooking"; st.progress = 0; st.dishType = "pork_claypot"; chef.holding = null; SFX.sizzle();
+          } else if (st.state === "idle" && h === "raw_sataypot") {
+            st.state = "cooking"; st.progress = 0; st.dishType = "satay_vermi"; chef.holding = null; SFX.sizzle();
+          } else if (st.state === "done" && !h) {
+            chef.holding = st.dishType || "pork_claypot";
+            st.state = "idle"; st.progress = 0; st.dishType = null; SFX.pick();
           }
         }
         return;
       }
 
-      // 8. Wok
+      // 9. Wok / Sizzling Skillet
       if (key === "wok") {
         if (st.state === "fire") {
           if (h === "extinguisher") {
-            st.state = "idle";
-            st.progress = 0;
-            st.burnProgress = 0;
+            st.state = "idle"; st.progress = 0; st.burnProgress = 0;
             SFX.extinguish();
-            addPopup(st.x + 54, st.y - 10, "滅火成功！鍋已清理", "#81d4fa");
+            addPopup(st.x + 53, st.y - 10, "滅火成功！鍋已清理", "#81d4fa");
           } else {
             SFX.wrong();
-            addPopup(st.x + 54, st.y - 10, "快拿滅火筒！", "#ef5350");
+            addPopup(st.x + 53, st.y - 10, "快拿滅火筒！", "#ef5350");
           }
           return;
         }
         if (currentStage === 1) {
           if (st.state === "idle" && h === "raw_bread") {
-            st.state = "cooking";
-            st.progress = 0;
-            st.burnProgress = 0;
-            chef.holding = null;
-            SFX.sizzle();
+            st.state = "cooking"; st.progress = 0; st.burnProgress = 0; chef.holding = null; SFX.sizzle();
           } else if (st.state === "done" && !h) {
-            chef.holding = "fried_toast";
-            st.state = "idle";
-            st.progress = 0;
-            st.burnProgress = 0;
-            SFX.pick();
+            chef.holding = "fried_toast"; st.state = "idle"; st.progress = 0; st.burnProgress = 0; SFX.pick();
           } else if (st.state === "done" && h === "butter") {
-            chef.holding = "french_toast";
-            st.state = "idle";
-            st.progress = 0;
-            st.burnProgress = 0;
-            SFX.pick();
+            chef.holding = "french_toast"; st.state = "idle"; st.progress = 0; st.burnProgress = 0; SFX.pick();
             addPopup(chef.x, chef.y - 45, "西多士完成！", "#ffd54f");
           }
         } else if (currentStage === 2) {
           if (st.state === "idle" && h === "raw_hofun") {
-            st.state = "cooking";
-            st.progress = 0;
-            st.burnProgress = 0;
-            chef.holding = null;
-            SFX.sizzle();
+            st.state = "cooking"; st.progress = 0; st.burnProgress = 0; chef.holding = null; SFX.sizzle();
           } else if (st.state === "done" && !h) {
-            chef.holding = "beef_hofun";
-            st.state = "idle";
-            st.progress = 0;
-            st.burnProgress = 0;
-            SFX.pick();
+            chef.holding = "beef_hofun"; st.state = "idle"; st.progress = 0; st.burnProgress = 0; SFX.pick();
+          }
+        } else if (currentStage === 3) {
+          if (st.state === "idle" && h === "raw_bread") {
+            st.state = "cooking"; st.progress = 0; st.burnProgress = 0; chef.holding = null; SFX.sizzle();
+          } else if (st.state === "done" && !h) {
+            chef.holding = "fried_toast"; st.state = "idle"; st.progress = 0; st.burnProgress = 0; SFX.pick();
+          } else if (st.state === "done" && h === "kaya") {
+            chef.holding = "kaya_toast"; st.state = "idle"; st.progress = 0; st.burnProgress = 0; SFX.pick();
+            addPopup(chef.x, chef.y - 45, "咖央西多士完成！", "#ffd54f");
           }
         } else {
-          if (st.state === "idle" && h === "raw_bread") {
-            st.state = "cooking";
-            st.progress = 0;
-            st.burnProgress = 0;
-            chef.holding = null;
-            SFX.sizzle();
+          if (st.state === "idle" && h === "raw_steak") {
+            st.state = "cooking"; st.progress = 0; st.burnProgress = 0; chef.holding = null; SFX.sizzle();
           } else if (st.state === "done" && !h) {
-            chef.holding = "fried_toast";
-            st.state = "idle";
-            st.progress = 0;
-            st.burnProgress = 0;
-            SFX.pick();
-          } else if (st.state === "done" && h === "kaya") {
-            chef.holding = "kaya_toast";
-            st.state = "idle";
-            st.progress = 0;
-            st.burnProgress = 0;
-            SFX.pick();
-            addPopup(chef.x, chef.y - 45, "咖央西多士完成！", "#ffd54f");
+            chef.holding = "seared_steak"; st.state = "idle"; st.progress = 0; st.burnProgress = 0; SFX.pick();
+          } else if (st.state === "done" && h === "pepper_sauce") {
+            chef.holding = "pepper_steak"; st.state = "idle"; st.progress = 0; st.burnProgress = 0; SFX.pick();
+            addPopup(chef.x, chef.y - 45, "鐵板黑椒牛扒完成！", "#ffd54f");
           }
         }
         return;
       }
 
-      // 9. Fire Extinguisher
+      // 10. Fire Extinguisher
       if (key === "extinguisher") {
         if (st.present && !h) {
           st.present = false;
@@ -1751,7 +1801,7 @@
         return;
       }
 
-      // 10. Serving Pass
+      // 11. Serving Pass
       if (key === "pass") {
         if (!cfg.dishes[h]) return;
 
@@ -1824,12 +1874,14 @@
       } else if (currentStage === 2) {
         if (earnedStars > saveData.s2Stars) saveData.s2Stars = earnedStars;
         if (score > saveData.s2Best) saveData.s2Best = score;
-      } else {
+      } else if (currentStage === 3) {
         if (earnedStars > saveData.s3Stars) saveData.s3Stars = earnedStars;
         if (score > saveData.s3Best) saveData.s3Best = score;
+      } else {
+        if (earnedStars > saveData.s4Stars) saveData.s4Stars = earnedStars;
+        if (score > saveData.s4Best) saveData.s4Best = score;
       }
 
-      // Bank points into wallet for future single-game upgrades
       saveData.bankedPoints += score;
       writeSave();
     }
@@ -1840,6 +1892,7 @@
       const cfg = STAGE_CONFIGS[currentStage];
       const cookMult = activeUpgrades.fastCook ? 1.55 : 1.0;
       const burnMult = activeUpgrades.slowBurn ? 2.1 : 1.0;
+      const colliders = getActiveColliders();
 
       // 1. Shift Timer
       timeLeft -= dt;
@@ -1877,13 +1930,13 @@
       const nextY = chef.y + my * curSpeed * dt;
 
       let blockedX = false;
-      for (const r of COLLIDERS) {
+      for (const r of colliders) {
         if (circleRectCollide(nextX, chef.y, chef.r, r)) { blockedX = true; break; }
       }
       if (!blockedX) chef.x = nextX;
 
       let blockedY = false;
-      for (const r of COLLIDERS) {
+      for (const r of colliders) {
         if (circleRectCollide(chef.x, nextY, chef.r, r)) { blockedY = true; break; }
       }
       if (!blockedY) chef.y = nextY;
@@ -1961,7 +2014,7 @@
           SFX.wrong();
           addPopup(674, 130, "超時 -20!", "#ef5350");
           const angryIdx = Math.floor(Math.random() * booths.length);
-          triggerBoothReaction(angryIdx, CUSTOMER_TIMEOUT_LINES, "angry", 2.8);
+          triggerBoothReaction(angryIdx, CUSTOMER_TIMEOUT_LINES, "timeout", 2.8);
         }
       }
 
@@ -1971,14 +2024,13 @@
         const pick = quietBooths.length > 0
           ? quietBooths[Math.floor(Math.random() * quietBooths.length)].i
           : Math.floor(Math.random() * booths.length);
-        triggerBoothReaction(pick, CUSTOMER_SHOUT_LINES, "angry", 2.6);
-        SFX.shout();
+        triggerBoothReaction(pick, CUSTOMER_SHOUT_LINES, "shout", 2.6);
         customerShoutTimer = 4.2;
       }
 
-      // 5. AI Waiter Delivery Loop (Preserves Plate Count in Stage 3+)
+      // 5. AI Waiter Delivery Loop (Preserves Plate Count in Stages 3 & 4)
       if (waiter.speechTimer > 0) waiter.speechTimer -= dt;
-      const wSpeed = currentStage === 3 ? 205 : (currentStage === 2 ? 195 : 170);
+      const wSpeed = currentStage === 4 ? 215 : (currentStage === 3 ? 205 : (currentStage === 2 ? 195 : 170));
 
       if (waiter.state === "idle" && passDishes.length > 0) {
         waiter.state = "toPass";
@@ -1992,12 +2044,10 @@
           const item = passDishes.shift();
           if (item) {
             waiter.carrying = item.dishId;
-            // Pick an empty booth first so plates are never lost
             const emptyIndices = booths.map((b, i) => (!b.dish ? i : -1)).filter(i => i !== -1);
             if (emptyIndices.length > 0) {
               waiter.targetBooth = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
             } else {
-              // Pick booth closest to finishing
               let bestIdx = 0;
               for (let i = 1; i < booths.length; i++) {
                 if (booths[i].dishTimer < booths[bestIdx].dishTimer) bestIdx = i;
@@ -2169,7 +2219,7 @@
     }
 
     // =========================================================================
-    // FOOD & ITEM SPRITES (Stage 1 Breakfast + Stage 2 Lunch + Stage 3 Tea Time)
+    // FOOD & ITEM SPRITES (Stages 1–4)
     // =========================================================================
 
     function drawPlate(x, y, r = 20) {
@@ -2200,7 +2250,6 @@
       ctx.strokeStyle = "#3e2723";
       ctx.lineWidth = 2.2;
       ctx.stroke();
-      // Sauce/crumb stains
       ctx.fillStyle = "#8d6e63";
       ctx.beginPath();
       ctx.ellipse(-4, -3, 6, 4, 0.4, 0, Math.PI * 2);
@@ -2277,7 +2326,7 @@
       ctx.restore();
     }
 
-    function drawIcedMilkTea(x, y, scale = 1) {
+    function drawIcedMilkTea(x, y, scale = 1, isYuenyeung = false) {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(scale, scale);
@@ -2286,16 +2335,16 @@
       ctx.moveTo(-10, -14); ctx.lineTo(10, -14);
       ctx.lineTo(8, 13); ctx.lineTo(-8, 13);
       ctx.closePath();
-      ctx.fillStyle = "#c88a55";
+      ctx.fillStyle = isYuenyeung ? "#795548" : "#c88a55";
       ctx.fill();
       ctx.strokeStyle = "#2b1d14";
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = "#dfa874";
+      ctx.fillStyle = isYuenyeung ? "#a1887f" : "#dfa874";
       ctx.fillRect(-8, -11, 16, 12);
       roundRect(-6, -10, 6, 6, 1.5, "rgba(235, 248, 255, 0.75)", "#a8d4e6", 1);
       roundRect(1, -8, 6, 6, 1.5, "rgba(235, 248, 255, 0.75)", "#a8d4e6", 1);
-      ctx.strokeStyle = "#2e7d32";
+      ctx.strokeStyle = isYuenyeung ? "#ffca28" : "#2e7d32";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(4, -6); ctx.lineTo(8, -22); ctx.lineTo(13, -24);
@@ -2308,7 +2357,6 @@
       ctx.translate(x, y);
       ctx.scale(scale, scale);
       drawShadow(0, 15, 12, 5, 0.22);
-      // Tall glass
       ctx.beginPath();
       ctx.moveTo(-10, -15); ctx.lineTo(10, -15);
       ctx.lineTo(8, 14); ctx.lineTo(-8, 14);
@@ -2318,25 +2366,20 @@
       ctx.strokeStyle = "#2b1d14";
       ctx.lineWidth = 2;
       ctx.stroke();
-      // Sweet red beans layer at bottom
       ctx.beginPath();
       ctx.moveTo(-8.5, 1); ctx.lineTo(8.5, 1);
       ctx.lineTo(7.5, 13); ctx.lineTo(-7.5, 13);
       ctx.closePath();
-      ctx.fillStyle = "#7b1fa2";
       ctx.fillStyle = "#6d1b1b";
       ctx.fill();
-      // Bean dots
       ctx.fillStyle = "#4a0e0e";
       ctx.beginPath();
       ctx.arc(-4, 6, 2.2, 0, Math.PI * 2);
       ctx.arc(3, 5, 2.2, 0, Math.PI * 2);
       ctx.arc(0, 10, 2.2, 0, Math.PI * 2);
       ctx.fill();
-      // Ice cubes on top
       roundRect(-6, -11, 6, 6, 1.5, "rgba(215, 245, 255, 0.85)", "#81d4fa", 1);
       roundRect(1, -9, 6, 6, 1.5, "rgba(215, 245, 255, 0.85)", "#81d4fa", 1);
-      // Pink/White spoon & straw
       ctx.strokeStyle = "#ec407a";
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -2350,7 +2393,6 @@
       ctx.translate(x, y);
       ctx.scale(scale, scale);
       if (baked) drawPlate(0, 2, 18);
-      // Flaky pastry rim
       ctx.beginPath();
       ctx.arc(0, 0, 13, 0, Math.PI * 2);
       ctx.fillStyle = baked ? "#d9923b" : "#f2d6a2";
@@ -2358,12 +2400,10 @@
       ctx.strokeStyle = "#6d3b09";
       ctx.lineWidth = 2;
       ctx.stroke();
-      // Golden egg custard center
       ctx.beginPath();
       ctx.arc(0, 0, 9.2, 0, Math.PI * 2);
       ctx.fillStyle = baked ? "#ffca28" : "#fff176";
       ctx.fill();
-      // Glossy highlight
       ctx.fillStyle = "rgba(255,255,255,0.55)";
       ctx.beginPath();
       ctx.ellipse(-3, -3, 3.2, 1.8, -0.5, 0, Math.PI * 2);
@@ -2378,7 +2418,6 @@
       drawPlate(0, 2, 19);
       roundRect(-13, -11, 26, 22, 4, "#d4882a", "#4a2a0b", 2);
       roundRect(-10, -8, 20, 16, 2, "#e8a846");
-      // Green pandan kaya drizzle
       ctx.beginPath();
       ctx.ellipse(0, 0, 9, 6.5, 0.15, 0, Math.PI * 2);
       ctx.fillStyle = "#66bb6a";
@@ -2386,7 +2425,6 @@
       ctx.strokeStyle = "#2e7d32";
       ctx.lineWidth = 1.4;
       ctx.stroke();
-      // Pat of butter
       roundRect(-4, -4, 8, 8, 2, "#fff176", "#a6851c", 1.4);
       ctx.restore();
     }
@@ -2403,12 +2441,10 @@
       ctx.strokeStyle = "#2b1d14";
       ctx.lineWidth = 2.2;
       ctx.stroke();
-      // Rich red borscht broth
       ctx.beginPath();
       ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
       ctx.fillStyle = "#d32f2f";
       ctx.fill();
-      // Elbow macaroni curves
       ctx.strokeStyle = "#ffe082";
       ctx.lineWidth = 3.2;
       ctx.lineCap = "round";
@@ -2417,11 +2453,115 @@
         ctx.arc(mx, my, 3.5, rot, rot + Math.PI * 0.9);
         ctx.stroke();
       });
-      // Cabbage & carrot flecks
       ctx.fillStyle = "#ff9800";
       ctx.fillRect(-1, -1, 3, 3);
       ctx.fillStyle = "#81c784";
       ctx.fillRect(-7, 1, 3, 3);
+      ctx.restore();
+    }
+
+    // Stage 4 Dinner Sprites
+    function drawPepperSteak(x, y, scale = 1, withSauce = true) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      drawShadow(0, 5, 21, 14, 0.28);
+      // Black cast-iron sizzling plate
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 20, 14, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#263238";
+      ctx.fill();
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Juicy steak cut
+      roundRect(-13, -7, 22, 14, 5, "#6d331d", "#3e1a0d", 1.8);
+      if (withSauce) {
+        ctx.beginPath();
+        ctx.ellipse(-2, 0, 9, 5, 0.1, 0, Math.PI * 2);
+        ctx.fillStyle = "#3e2723";
+        ctx.fill();
+        ctx.fillStyle = "#ffca28";
+        ctx.fillRect(-5, -1, 2, 2);
+        ctx.fillRect(1, 1, 2, 2);
+      }
+      // Broccoli & fries garnish
+      ctx.beginPath();
+      ctx.arc(11, -3, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#43a047";
+      ctx.fill();
+      ctx.fillStyle = "#ffd54f";
+      ctx.fillRect(8, 3, 7, 3);
+      ctx.restore();
+    }
+
+    function drawClaypotDish(x, y, scale = 1, isSatayVermi = false) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      drawShadow(0, 6, 19, 14, 0.28);
+      // Earthen claypot rim
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.fillStyle = "#5d4037";
+      ctx.fill();
+      ctx.strokeStyle = "#2b1b14";
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      // Broth / base
+      ctx.beginPath();
+      ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+      ctx.fillStyle = isSatayVermi ? "#d87a28" : "#8d4925";
+      ctx.fill();
+      if (isSatayVermi) {
+        // Glass vermicelli strands + beef slices
+        ctx.strokeStyle = "#fff9c4";
+        ctx.lineWidth = 2;
+        for (let i = -5; i <= 5; i += 5) {
+          ctx.beginPath();
+          ctx.moveTo(-8, i);
+          ctx.quadraticCurveTo(0, i - 3, 8, i + 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#5d2914";
+        ctx.beginPath();
+        ctx.ellipse(-4, -3, 5, 3, 0.3, 0, Math.PI * 2);
+        ctx.ellipse(4, 3, 5, 3, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Crispy roast pork chunks & tofu sticks
+        roundRect(-9, -6, 8, 6, 2, "#d84315", "#4e1609", 1.2);
+        roundRect(1, -5, 8, 6, 2, "#bf360c", "#4e1609", 1.2);
+        roundRect(-6, 2, 12, 5, 2, "#ffe082", "#8d6e63", 1.2);
+      }
+      ctx.fillStyle = "#66bb6a";
+      ctx.fillRect(-1, -8, 3, 3);
+      ctx.restore();
+    }
+
+    function drawSoyChicken(x, y, scale = 1, chopped = true) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      if (chopped) drawPlate(0, 2, 19);
+      // Glossy soy-braised chicken
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13, 9.5, -0.15, 0, Math.PI * 2);
+      ctx.fillStyle = "#9e471e";
+      ctx.fill();
+      ctx.strokeStyle = "#4a1c08";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (chopped) {
+        ctx.strokeStyle = "#fff3e0";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-4, -8); ctx.lineTo(-4, 8);
+        ctx.moveTo(3, -8); ctx.lineTo(3, 8);
+        ctx.stroke();
+        ctx.fillStyle = "#66bb6a";
+        ctx.fillRect(-9, -5, 3, 3);
+      }
       ctx.restore();
     }
 
@@ -2584,181 +2724,127 @@
     function drawItemSprite(item, x, y, scale = 1) {
       if (!item) return;
       // Stage 1
-      if (item === "raw_bun") {
-        drawPineappleBun(x, y, scale * 0.9, false);
-      } else if (item === "warm_bun") {
-        drawPlate(x, y + 2, 18 * scale);
-        drawPineappleBun(x, y, scale * 0.9, false);
-      } else if (item === "pineapple_butter") {
-        drawPlate(x, y + 2, 19 * scale);
-        drawPineappleBun(x, y, scale * 0.95, true);
-      } else if (item === "butter") {
+      if (item === "raw_bun") drawPineappleBun(x, y, scale * 0.9, false);
+      else if (item === "warm_bun") { drawPlate(x, y + 2, 18 * scale); drawPineappleBun(x, y, scale * 0.9, false); }
+      else if (item === "pineapple_butter") { drawPlate(x, y + 2, 19 * scale); drawPineappleBun(x, y, scale * 0.95, true); }
+      else if (item === "butter") {
         roundRect(x - 14 * scale, y - 9 * scale, 28 * scale, 18 * scale, 3, "#fff59d", "#8c6d1f", 2);
         ctx.fillStyle = "#c62828";
         ctx.fillRect(x - 8 * scale, y - 3 * scale, 16 * scale, 6 * scale);
       } else if (item === "raw_lemon") {
-        ctx.beginPath();
-        ctx.ellipse(x, y, 13 * scale, 9 * scale, 0.25, 0, Math.PI * 2);
-        ctx.fillStyle = "#ffeb3b";
-        ctx.fill();
-        ctx.strokeStyle = "#8a6d0b";
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(x, y, 13 * scale, 9 * scale, 0.25, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffeb3b"; ctx.fill(); ctx.strokeStyle = "#8a6d0b"; ctx.lineWidth = 2; ctx.stroke();
       } else if (item === "sliced_lemon") {
-        ctx.beginPath();
-        ctx.arc(x, y, 12 * scale, 0, Math.PI * 2);
-        ctx.fillStyle = "#ffeb3b";
-        ctx.fill();
-        ctx.strokeStyle = "#8a6d0b";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(x, y, 8 * scale, 0, Math.PI * 2);
-        ctx.fillStyle = "#fff9c4";
-        ctx.fill();
-      } else if (item === "lemon_tea") {
-        drawIcedLemonTea(x, y, scale);
-      } else if (item === "raw_noodles") {
+        ctx.beginPath(); ctx.arc(x, y, 12 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffeb3b"; ctx.fill(); ctx.strokeStyle = "#8a6d0b"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 8 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff9c4"; ctx.fill();
+      } else if (item === "lemon_tea") drawIcedLemonTea(x, y, scale);
+      else if (item === "raw_noodles") {
         roundRect(x - 14 * scale, y - 11 * scale, 28 * scale, 22 * scale, 4, "#ffe082", "#8d6e63", 2);
-        ctx.strokeStyle = "#d4882a";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#d4882a"; ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(x - 9 * scale, y - 4 * scale); ctx.lineTo(x + 9 * scale, y - 4 * scale);
         ctx.moveTo(x - 9 * scale, y + 2 * scale); ctx.lineTo(x + 9 * scale, y + 2 * scale);
         ctx.stroke();
-      } else if (item === "satay_noodles") {
-        drawSatayNoodles(x, y, scale);
-      } else if (item === "raw_bread") {
+      } else if (item === "satay_noodles") drawSatayNoodles(x, y, scale);
+      else if (item === "raw_bread") {
         roundRect(x - 13 * scale, y - 11 * scale, 26 * scale, 22 * scale, 4, "#f5e6c8", "#8d6e63", 2);
         roundRect(x - 9 * scale, y - 7 * scale, 18 * scale, 14 * scale, 2, "#fffdf5");
-      } else if (item === "fried_toast") {
-        drawPlate(x, y + 2, 18 * scale);
-        drawFrenchToast(x, y, scale * 0.9, false);
-      } else if (item === "french_toast") {
-        drawPlate(x, y + 2, 19 * scale);
-        drawFrenchToast(x, y, scale * 0.95, true);
-      }
+      } else if (item === "fried_toast") { drawPlate(x, y + 2, 18 * scale); drawFrenchToast(x, y, scale * 0.9, false); }
+      else if (item === "french_toast") { drawPlate(x, y + 2, 19 * scale); drawFrenchToast(x, y, scale * 0.95, true); }
       // Stage 2
       else if (item === "raw_rice") {
-        ctx.beginPath();
-        ctx.arc(x, y + 2, 14 * scale, 0, Math.PI, false);
-        ctx.fillStyle = "#42a5f5";
-        ctx.fill();
-        ctx.strokeStyle = "#1565c0";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(x, y + 1, 13 * scale, 7 * scale, 0, Math.PI, Math.PI * 2);
-        ctx.fillStyle = "#ffffff";
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y + 2, 14 * scale, 0, Math.PI, false);
+        ctx.fillStyle = "#42a5f5"; ctx.fill(); ctx.strokeStyle = "#1565c0"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(x, y + 1, 13 * scale, 7 * scale, 0, Math.PI, Math.PI * 2);
+        ctx.fillStyle = "#ffffff"; ctx.fill();
       } else if (item === "baked_rice") {
         drawPlate(x, y + 2, 18 * scale);
-        ctx.beginPath();
-        ctx.arc(x, y + 1, 13 * scale, 0, Math.PI * 2);
-        ctx.fillStyle = "#ffca28";
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y + 1, 13 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffca28"; ctx.fill();
       } else if (item === "raw_pork") {
-        ctx.beginPath();
-        ctx.ellipse(x, y, 14 * scale, 10 * scale, -0.2, 0, Math.PI * 2);
-        ctx.fillStyle = "#f48fb1";
-        ctx.fill();
-        ctx.strokeStyle = "#880e4f";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      } else if (item === "baked_pork_rice") {
-        drawBakedPorkRice(x, y, scale);
-      } else if (item === "raw_charsiu") {
+        ctx.beginPath(); ctx.ellipse(x, y, 14 * scale, 10 * scale, -0.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#f48fb1"; ctx.fill(); ctx.strokeStyle = "#880e4f"; ctx.lineWidth = 2; ctx.stroke();
+      } else if (item === "baked_pork_rice") drawBakedPorkRice(x, y, scale);
+      else if (item === "raw_charsiu") {
         roundRect(x - 14 * scale, y - 8 * scale, 28 * scale, 16 * scale, 6, "#c62828", "#4e0d0d", 2);
-        ctx.fillStyle = "rgba(255,255,255,0.35)";
-        ctx.fillRect(x - 9 * scale, y - 4 * scale, 18 * scale, 3 * scale);
+        ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fillRect(x - 9 * scale, y - 4 * scale, 18 * scale, 3 * scale);
       } else if (item === "chopped_charsiu") {
         roundRect(x - 12 * scale, y - 8 * scale, 10 * scale, 7 * scale, 2, "#c62828", "#4e0d0d", 1.5);
         roundRect(x + 2 * scale, y - 7 * scale, 10 * scale, 7 * scale, 2, "#d32f2f", "#4e0d0d", 1.5);
         roundRect(x - 5 * scale, y + 2 * scale, 11 * scale, 7 * scale, 2, "#b71c1c", "#4e0d0d", 1.5);
-      } else if (item === "charsiu_rice") {
-        drawCharSiuRice(x, y, scale);
-      } else if (item === "raw_fish") {
-        ctx.beginPath();
-        ctx.ellipse(x, y, 15 * scale, 8 * scale, 0.2, 0, Math.PI * 2);
-        ctx.fillStyle = "#90caf9";
-        ctx.fill();
-        ctx.strokeStyle = "#1565c0";
-        ctx.lineWidth = 2;
-        ctx.stroke();
+      } else if (item === "charsiu_rice") drawCharSiuRice(x, y, scale);
+      else if (item === "raw_fish") {
+        ctx.beginPath(); ctx.ellipse(x, y, 15 * scale, 8 * scale, 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#90caf9"; ctx.fill(); ctx.strokeStyle = "#1565c0"; ctx.lineWidth = 2; ctx.stroke();
       } else if (item === "cooked_fish") {
         drawPlate(x, y + 2, 18 * scale);
         roundRect(x - 11 * scale, y - 5 * scale, 22 * scale, 10 * scale, 4, "#ffb74d", "#8d491f", 1.8);
-      } else if (item === "corn_fish_rice") {
-        drawCornFishRice(x, y, scale);
-      } else if (item === "raw_hofun") {
+      } else if (item === "corn_fish_rice") drawCornFishRice(x, y, scale);
+      else if (item === "raw_hofun") {
         roundRect(x - 14 * scale, y - 10 * scale, 28 * scale, 20 * scale, 4, "#f5f5f5", "#616161", 2);
-        ctx.fillStyle = "#8d2b2b";
-        ctx.beginPath();
-        ctx.arc(x + 4 * scale, y, 6 * scale, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (item === "beef_hofun") {
-        drawBeefHoFun(x, y, scale);
-      } else if (item === "milk_tea") {
-        drawIcedMilkTea(x, y, scale);
-      }
+        ctx.fillStyle = "#8d2b2b"; ctx.beginPath(); ctx.arc(x + 4 * scale, y, 6 * scale, 0, Math.PI * 2); ctx.fill();
+      } else if (item === "beef_hofun") drawBeefHoFun(x, y, scale);
+      else if (item === "milk_tea") drawIcedMilkTea(x, y, scale, false);
       // Stage 3
-      else if (item === "raw_tart") {
-        drawEggTart(x, y, scale * 0.9, false);
-      } else if (item === "egg_tart") {
-        drawEggTart(x, y, scale * 0.95, true);
-      } else if (item === "raw_redbean") {
+      else if (item === "raw_tart") drawEggTart(x, y, scale * 0.9, false);
+      else if (item === "egg_tart") drawEggTart(x, y, scale * 0.95, true);
+      else if (item === "raw_redbean") {
         ctx.fillStyle = "#6d1b1b";
         [[-6, -3], [5, -4], [0, 0], [-5, 5], [6, 4]].forEach(([bx, by]) => {
-          ctx.beginPath();
-          ctx.ellipse(x + bx * scale, y + by * scale, 5 * scale, 3.6 * scale, 0.4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = "#3a0a0a";
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(x + bx * scale, y + by * scale, 5 * scale, 3.6 * scale, 0.4, 0, Math.PI * 2);
+          ctx.fill(); ctx.strokeStyle = "#3a0a0a"; ctx.lineWidth = 1.2; ctx.stroke();
         });
       } else if (item === "prepped_redbean") {
-        ctx.beginPath();
-        ctx.arc(x, y + 1, 13 * scale, 0, Math.PI * 2);
-        ctx.fillStyle = "#7b1f1f";
-        ctx.fill();
-        ctx.strokeStyle = "#3a0a0a";
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y + 1, 13 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = "#7b1f1f"; ctx.fill(); ctx.strokeStyle = "#3a0a0a"; ctx.lineWidth = 2; ctx.stroke();
         ctx.fillStyle = "#e1f5fe";
         ctx.fillRect(x - 5 * scale, y - 5 * scale, 5 * scale, 5 * scale);
         ctx.fillRect(x + 1 * scale, y - 2 * scale, 5 * scale, 5 * scale);
-      } else if (item === "red_bean_ice") {
-        drawRedBeanIce(x, y, scale);
-      } else if (item === "kaya") {
+      } else if (item === "red_bean_ice") drawRedBeanIce(x, y, scale);
+      else if (item === "kaya") {
         roundRect(x - 11 * scale, y - 10 * scale, 22 * scale, 20 * scale, 5, "#66bb6a", "#1b5e20", 2);
         roundRect(x - 9 * scale, y - 14 * scale, 18 * scale, 6 * scale, 2, "#ffd54f", "#5d4037", 1.6);
-      } else if (item === "kaya_toast") {
-        drawKayaToast(x, y, scale);
-      } else if (item === "raw_mac") {
+      } else if (item === "kaya_toast") drawKayaToast(x, y, scale);
+      else if (item === "raw_mac") {
         roundRect(x - 14 * scale, y - 10 * scale, 28 * scale, 20 * scale, 4, "#ef9a9a", "#b71c1c", 2);
-        ctx.strokeStyle = "#ffe082";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(x - 4 * scale, y, 4 * scale, 0, Math.PI);
-        ctx.arc(x + 5 * scale, y - 1 * scale, 4 * scale, Math.PI, Math.PI * 2);
-        ctx.stroke();
-      } else if (item === "borscht_mac") {
-        drawBorschtMac(x, y, scale);
-      } else if (item === "dirty_plate") {
-        drawDirtyPlate(x, y, scale);
-      }
+        ctx.strokeStyle = "#ffe082"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x - 4 * scale, y, 4 * scale, 0, Math.PI);
+        ctx.arc(x + 5 * scale, y - 1 * scale, 4 * scale, Math.PI, Math.PI * 2); ctx.stroke();
+      } else if (item === "borscht_mac") drawBorschtMac(x, y, scale);
+      // Stage 4
+      else if (item === "raw_steak") {
+        ctx.beginPath(); ctx.ellipse(x, y, 15 * scale, 10 * scale, -0.15, 0, Math.PI * 2);
+        ctx.fillStyle = "#c62828"; ctx.fill(); ctx.strokeStyle = "#4e0d0d"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = "#ffcdd2"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(x - 6 * scale, y - 4 * scale); ctx.lineTo(x + 4 * scale, y + 4 * scale); ctx.stroke();
+      } else if (item === "seared_steak") drawPepperSteak(x, y, scale * 0.92, false);
+      else if (item === "pepper_sauce") {
+        roundRect(x - 10 * scale, y - 10 * scale, 20 * scale, 20 * scale, 5, "#4e342e", "#1b110d", 2);
+        roundRect(x - 8 * scale, y - 14 * scale, 16 * scale, 6 * scale, 2, "#ff7043", "#2b1b14", 1.6);
+      } else if (item === "pepper_steak") drawPepperSteak(x, y, scale, true);
+      else if (item === "raw_porkpot") {
+        roundRect(x - 14 * scale, y - 10 * scale, 28 * scale, 20 * scale, 4, "#ffcc80", "#6d3b09", 2);
+        roundRect(x - 9 * scale, y - 5 * scale, 9 * scale, 10 * scale, 2, "#d84315");
+        roundRect(x + 2 * scale, y - 5 * scale, 8 * scale, 10 * scale, 2, "#fff59d");
+      } else if (item === "pork_claypot") drawClaypotDish(x, y, scale, false);
+      else if (item === "raw_sataypot") {
+        roundRect(x - 14 * scale, y - 10 * scale, 28 * scale, 20 * scale, 4, "#ffe0b2", "#8d491f", 2);
+        ctx.fillStyle = "#7b1fa2"; ctx.fillStyle = "#8d2b2b";
+        ctx.beginPath(); ctx.arc(x - 4 * scale, y, 5 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff9c4"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x + 2 * scale, y - 5 * scale); ctx.lineTo(x + 9 * scale, y + 5 * scale); ctx.stroke();
+      } else if (item === "satay_vermi") drawClaypotDish(x, y, scale, true);
+      else if (item === "raw_chicken") drawSoyChicken(x, y, scale * 0.92, false);
+      else if (item === "soy_chicken") drawSoyChicken(x, y, scale, true);
+      else if (item === "yuenyeung") drawIcedMilkTea(x, y, scale, true);
       // Shared
+      else if (item === "dirty_plate") drawDirtyPlate(x, y, scale);
       else if (item === "burnt") {
-        ctx.beginPath();
-        ctx.arc(x, y, 14 * scale, 0, Math.PI * 2);
-        ctx.fillStyle = "#262220";
-        ctx.fill();
-        ctx.strokeStyle = "#000";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      } else if (item === "extinguisher") {
-        drawFireExtinguisher(x, y, 0.72 * scale);
-      }
+        ctx.beginPath(); ctx.arc(x, y, 14 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = "#262220"; ctx.fill(); ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.stroke();
+      } else if (item === "extinguisher") drawFireExtinguisher(x, y, 0.72 * scale);
     }
 
     // =========================================================================
@@ -2841,6 +2927,7 @@
 
     function drawTeaPotStation(x, y, w, h, t) {
       const st = stations.teaPot;
+      const cfg = STAGE_CONFIGS[currentStage];
       roundRect(x, y, w, h, 6, "#37414a", "#1c2226", 2.4);
 
       const cx = x + w / 2;
@@ -2907,16 +2994,16 @@
 
       roundRect(x + 4, y + h - 24, w - 8, 21, 4, "#fff3d6", "#1c2226", 1.8);
       ctx.fillStyle = "#1f1106";
-      ctx.font = '900 16px "PingFang HK", "Microsoft JhengHei", sans-serif';
+      ctx.font = '900 15px "PingFang HK", "Microsoft JhengHei", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(currentStage === 3 ? "冰茶煲" : "茶煲", cx, y + h - 13);
+      ctx.fillText(cfg.teaLabel, cx, y + h - 13);
 
       if (st.state === "cooking") {
         drawProgressBar(x + 4, y - 14, w - 8, 10, st.progress, "#4fc3f7");
       } else if (st.state === "done") {
-        const doneItem = currentStage === 1 ? "lemon_tea" : (currentStage === 2 ? "milk_tea" : "red_bean_ice");
-        drawItemSprite(doneItem, cx, y + 26, 0.9);
+        const doneMap = { 1: "lemon_tea", 2: "milk_tea", 3: "red_bean_ice", 4: "yuenyeung" };
+        drawItemSprite(doneMap[currentStage], cx, y + 26, 0.9);
         drawSpeechBubble(cx, y - 6, "沖好！", "#e8f5e9", "#2e7d32", "#1b5e20", 13);
       }
     }
@@ -3009,15 +3096,10 @@
 
       drawSteelCounter(20, 112, 595, 100);
 
-      // 1. Sink / Wash Station
+      // 1. Top-Left Sink (Dedicated to Discard across all stages)
       const sk = stations.sink;
       roundRect(sk.x, sk.y, sk.w, sk.h, 6, "#9aa5ad", "#2b3036", 2.2);
-      roundRect(sk.x + 8, sk.y + 7, 44, 48, 4, sk.washing ? "#4fc3f7" : "#7a868f", "#3a434a", 1.8);
-      if (sk.washing) {
-        drawDirtyPlate(sk.x + 30, sk.y + 32, 0.85);
-        drawSoapBubbles(sk.x + 30, sk.y + 28, t);
-        drawProgressBar(sk.x + 6, sk.y - 14, sk.w - 12, 10, sk.washProgress, "#29b6f6");
-      }
+      roundRect(sk.x + 8, sk.y + 7, 44, 48, 4, "#7a868f", "#3a434a", 1.8);
       ctx.strokeStyle = "#e8eef2";
       ctx.lineWidth = 5;
       ctx.lineCap = "round";
@@ -3025,14 +3107,46 @@
       ctx.moveTo(sk.x + 30, sk.y - 2);
       ctx.lineTo(sk.x + 30, sk.y + 14);
       ctx.stroke();
-      roundRect(sk.x + 56, sk.y + 14, 42, 34, 6, cfg.hasDishwashing ? "#0288d1" : "#546e7a", "#263238", 2);
+      roundRect(sk.x + 56, sk.y + 14, 42, 34, 6, "#546e7a", "#263238", 2);
       ctx.fillStyle = "#ffffff";
       ctx.font = '900 13px "PingFang HK", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(cfg.hasDishwashing ? "洗碗" : "棄置", sk.x + 77, sk.y + 31);
+      ctx.fillText("棄置", sk.x + 77, sk.y + 31);
 
-      // 2. Chopping Board
+      // 2. Relocated Wash Basin right beside Dirty Plate Return Tray (Stages 3 & 4)
+      if (cfg.hasDishwashing) {
+        const wb = stations.washBasin;
+        drawSteelCounter(wb.x, wb.y, wb.w, wb.h);
+        roundRect(wb.x + 8, wb.y + 6, wb.w - 16, 46, 6, wb.washing ? "#29b6f6" : "#607d8b", "#263238", 2.2);
+        // Chrome faucet
+        ctx.strokeStyle = "#eceff1";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(wb.x + wb.w - 14, wb.y + 14);
+        ctx.lineTo(wb.x + wb.w - 26, wb.y + 14);
+        ctx.lineTo(wb.x + wb.w - 26, wb.y + 22);
+        ctx.stroke();
+
+        if (wb.washing) {
+          drawDirtyPlate(wb.x + wb.w / 2, wb.y + 32, 0.85);
+          drawSoapBubbles(wb.x + wb.w / 2, wb.y + 26, t);
+          drawProgressBar(wb.x + 6, wb.y - 14, wb.w - 12, 10, wb.washProgress, "#29b6f6");
+        } else if (dirtyPlatesAtPass > 0) {
+          // Subtle arrow cue showing dirty plates go right into this basin
+          ctx.fillStyle = "rgba(255, 248, 225, 0.85)";
+          ctx.font = '900 13px "PingFang HK", sans-serif';
+          ctx.fillText("← 放碟", wb.x + wb.w / 2, wb.y + 31);
+        }
+
+        roundRect(wb.x + 12, wb.y + wb.h - 28, wb.w - 24, 22, 5, "#0277bd", "#fff8e1", 1.6);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = '900 13px "PingFang HK", sans-serif';
+        ctx.fillText("洗碗槽", wb.x + wb.w / 2, wb.y + wb.h - 17);
+      }
+
+      // 3. Chopping Board
       const cb = stations.chopBoard;
       roundRect(cb.x, cb.y, cb.w, cb.h, 6, "#d49a59", "#5c3614", 2.2);
       ctx.fillStyle = "#5c3614";
@@ -3041,7 +3155,8 @@
       ctx.fill();
       if (cb.item) {
         drawItemSprite(cb.item, cb.x + 56, cb.y + 27, 1.0);
-        if ((cb.item === "raw_lemon" || cb.item === "raw_charsiu" || cb.item === "raw_redbean") && cb.progress > 0) {
+        const isRawChop = ["raw_lemon", "raw_charsiu", "raw_redbean", "raw_chicken"].includes(cb.item);
+        if (isRawChop && cb.progress > 0) {
           drawProgressBar(cb.x + 10, cb.y - 14, cb.w - 20, 10, cb.progress, "#ffeb3b");
         }
       } else {
@@ -3052,18 +3167,18 @@
         ctx.fillText("砧板", cb.x + 56, cb.y + 27);
       }
 
-      // 3. Top Ingredient Crates
+      // 4. Top Ingredient Crates & Tea Pot
       drawIngredientCrate(262, 114, 86, 74, cfg.crates.top1.label, cfg.crates.top1.give, cfg.crates.top1.fontSize);
       drawIngredientCrate(354, 114, 86, 74, cfg.crates.top2.label, cfg.crates.top2.give, cfg.crates.top2.fontSize);
       drawIngredientCrate(446, 114, 86, 74, cfg.crates.top3.label, cfg.crates.top3.give, cfg.crates.top3.fontSize);
       drawTeaPotStation(538, 114, 70, 74, t);
 
-      // 4. Left Wall Counter
+      // 5. Left Wall Counter
       drawSteelCounter(20, 212, 86, 270);
       drawIngredientCrate(26, 222, 74, 72, cfg.crates.left1.label, cfg.crates.left1.give, cfg.crates.left1.fontSize);
       drawIngredientCrate(26, 302, 74, 72, cfg.crates.left2.label, cfg.crates.left2.give, cfg.crates.left2.fontSize);
 
-      // 5. Oven
+      // 6. Oven
       const ov = stations.oven;
       roundRect(ov.x, ov.y, ov.w, ov.h, 6, "#d7ccc8", "#3e2723", 2.2);
       const ovenGlow = ov.state === "cooking" ? (0.65 + 0.35 * Math.sin(t * 14)) : 0;
@@ -3086,13 +3201,13 @@
       ctx.textBaseline = "middle";
       ctx.fillText("焗爐", ov.x + ov.w / 2, ov.y + ov.h - 15);
 
-      // 6. Bottom Stove Counter
-      drawSteelCounter(188, 586, 372, 114);
+      // 7. Bottom Stove Counter
+      drawSteelCounter(184, 586, 358, 114);
 
       const np = stations.noodlePot;
       roundRect(np.x, np.y, np.w, np.h, 8, "#37474f", "#1c2428", 2.5);
       ctx.beginPath();
-      ctx.arc(np.x + 54, np.y + 38, 32, 0, Math.PI * 2);
+      ctx.arc(np.x + 53, np.y + 38, 32, 0, Math.PI * 2);
       ctx.fillStyle = "#263238";
       ctx.fill();
       ctx.strokeStyle = "#111";
@@ -3103,15 +3218,15 @@
         ctx.font = '900 14px "PingFang HK", sans-serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(cfg.potLabel, np.x + 54, np.y + 38);
+        ctx.fillText(cfg.potLabel, np.x + 53, np.y + 38);
       } else {
-        const potSprite = currentStage === 1 ? "satay_noodles" : (currentStage === 2 ? "cooked_fish" : "borscht_mac");
-        drawItemSprite(potSprite, np.x + 54, np.y + 38, 1.15);
-        drawSteam(np.x + 54, np.y + 16, t + 1.5, 1.15);
+        const potSprite = np.dishType || (currentStage === 1 ? "satay_noodles" : (currentStage === 2 ? "cooked_fish" : "borscht_mac"));
+        drawItemSprite(potSprite, np.x + 53, np.y + 38, 1.12);
+        drawSteam(np.x + 53, np.y + 16, t + 1.5, 1.15);
         if (np.state === "cooking") {
-          drawProgressBar(np.x + 12, np.y - 18, 84, 12, np.progress, "#66bb6a");
+          drawProgressBar(np.x + 11, np.y - 18, 84, 12, np.progress, "#66bb6a");
         } else if (np.state === "done") {
-          drawSpeechBubble(np.x + 54, np.y - 10, "煮好！", "#e8f5e9", "#2e7d32", "#1b5e20", 14);
+          drawSpeechBubble(np.x + 53, np.y - 10, "煮好！", "#e8f5e9", "#2e7d32", "#1b5e20", 14);
         }
       }
 
@@ -3121,50 +3236,51 @@
       ctx.lineWidth = 9;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(wk.x + 54, wk.y + 38);
+      ctx.moveTo(wk.x + 53, wk.y + 38);
       ctx.lineTo(wk.x + 8, wk.y + 10);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(wk.x + 54, wk.y + 38, 32, 0, Math.PI * 2);
+      ctx.arc(wk.x + 53, wk.y + 38, 32, 0, Math.PI * 2);
       ctx.fillStyle = "#1c1c1c";
       ctx.fill();
       ctx.strokeStyle = "#000";
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      const wokSprite = currentStage === 2 ? "beef_hofun" : "fried_toast";
+      const wokSprite = currentStage === 2 ? "beef_hofun" : (currentStage === 4 ? "seared_steak" : "fried_toast");
       if (wk.state === "idle") {
         ctx.fillStyle = "#90a4ae";
         ctx.font = '900 14px "PingFang HK", sans-serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(cfg.wokLabel, wk.x + 54, wk.y + 38);
+        ctx.fillText(cfg.wokLabel, wk.x + 53, wk.y + 38);
       } else if (wk.state === "cooking") {
-        drawItemSprite(wokSprite, wk.x + 54, wk.y + 38, 1.05);
-        drawSteam(wk.x + 54, wk.y + 18, t * 1.4, 0.9);
-        drawProgressBar(wk.x + 12, wk.y - 18, 84, 12, wk.progress, "#ffb74d");
+        drawItemSprite(wokSprite, wk.x + 53, wk.y + 38, 1.02);
+        drawSteam(wk.x + 53, wk.y + 18, t * 1.4, 0.9);
+        drawProgressBar(wk.x + 11, wk.y - 18, 84, 12, wk.progress, "#ffb74d");
       } else if (wk.state === "done") {
-        drawItemSprite(wokSprite, wk.x + 54, wk.y + 38, 1.1);
+        drawItemSprite(wokSprite, wk.x + 53, wk.y + 38, 1.06);
         if (wk.burnProgress > 0.35) {
           const warnPulse = 0.5 + 0.5 * Math.sin(t * 12);
-          drawProgressBar(wk.x + 12, wk.y - 18, 84, 12, wk.burnProgress, warnPulse > 0.5 ? "#ef5350" : "#ff9800");
-          drawSpeechBubble(wk.x + 54, wk.y - 26, "就燶！", "#fff3e0", "#c62828", "#c62828", 14);
+          drawProgressBar(wk.x + 11, wk.y - 18, 84, 12, wk.burnProgress, warnPulse > 0.5 ? "#ef5350" : "#ff9800");
+          drawSpeechBubble(wk.x + 53, wk.y - 26, "就燶！", "#fff3e0", "#c62828", "#c62828", 14);
         } else {
-          drawSpeechBubble(wk.x + 54, wk.y - 10, currentStage === 2 ? "炒好！" : "炸好！", "#e8f5e9", "#2e7d32", "#1b5e20", 14);
+          const doneWokText = currentStage === 2 ? "炒好！" : (currentStage === 4 ? "煎好！" : "炸好！");
+          drawSpeechBubble(wk.x + 53, wk.y - 10, doneWokText, "#e8f5e9", "#2e7d32", "#1b5e20", 14);
         }
       } else if (wk.state === "fire") {
-        drawWokFire(wk.x + 54, wk.y + 38, t);
-        drawSpeechBubble(wk.x + 54, wk.y - 24 + Math.sin(t * 10) * 2, "火警！", "#ffebee", "#b71c1c", "#b71c1c", 15);
+        drawWokFire(wk.x + 53, wk.y + 38, t);
+        drawSpeechBubble(wk.x + 53, wk.y - 24 + Math.sin(t * 10) * 2, "火警！", "#ffebee", "#b71c1c", "#b71c1c", 15);
       }
 
       if (stations.extinguisher.present) {
-        drawFireExtinguisher(510, 634, 1.0);
+        drawFireExtinguisher(495, 634, 1.0);
       } else {
         ctx.strokeStyle = "#90a4ae";
         ctx.setLineDash([4, 4]);
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(510, 642, 18, 0, Math.PI * 2);
+        ctx.arc(495, 642, 18, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -3207,7 +3323,7 @@
     }
 
     // =========================================================================
-    // SERVING PASS (+ STAGE 3 CLEAN/DIRTY PLATE STACKS), DINING HALL, CHARACTERS
+    // SERVING PASS, DINING HALL, CHARACTERS
     // =========================================================================
 
     function drawServingPass(t) {
@@ -3226,9 +3342,7 @@
       ctx.textBaseline = "middle";
       ctx.fillText("出餐位", px + pw / 2, py + 25);
 
-      // Stage 3+: Clean Plate Stack & Dirty Plate Return Tray
       if (cfg.hasDishwashing) {
-        // Clean plates indicator near top of pass
         const cpBg = cleanPlates > 0 ? "#1b5e20" : (Math.sin(t * 10) > 0 ? "#b71c1c" : "#d84315");
         roundRect(px + 6, py + 44, pw - 12, 34, 5, cpBg, "#fff8e1", 1.8);
         ctx.fillStyle = "#ffffff";
@@ -3238,7 +3352,6 @@
         ctx.font = '900 14px "PingFang HK", sans-serif';
         ctx.fillText(`x ${cleanPlates}`, px + pw / 2, py + 69);
 
-        // Dirty plate return tray at y: 476..592
         const dr = stations.dirtyReturn;
         roundRect(dr.x + 4, dr.y, dr.w - 8, dr.h, 6, "#4e342e", dirtyPlatesAtPass > 0 ? "#ff7043" : "#2b1b14", 2.5);
         ctx.fillStyle = "#ffccbc";
@@ -3278,11 +3391,12 @@
     }
 
     function drawCustomer(x, y, shirtColor, hairColor, facingUp, mood = "neutral") {
+      const isAngry = mood === "shout" || mood === "timeout";
       ctx.save();
       roundRect(x - 20, y - 8, 40, 22, 10, shirtColor, "#211915", 2.2);
       ctx.beginPath();
       ctx.arc(x, y - 10, 16, 0, Math.PI * 2);
-      ctx.fillStyle = mood === "angry" ? "#ffccb0" : "#ffdbac";
+      ctx.fillStyle = isAngry ? "#ffccb0" : "#ffdbac";
       ctx.fill();
       ctx.strokeStyle = "#211915";
       ctx.lineWidth = 2.2;
@@ -3303,13 +3417,11 @@
         ctx.strokeStyle = "#1f1916";
         ctx.lineWidth = 1.8;
         if (mood === "happy") {
-          // Happy curved eyes
           ctx.beginPath();
           ctx.arc(x - 5, y - 8, 2.5, Math.PI, Math.PI * 2);
           ctx.arc(x + 5, y - 8, 2.5, Math.PI, Math.PI * 2);
           ctx.stroke();
-        } else if (mood === "angry") {
-          // Angry brows + eyes
+        } else if (isAngry) {
           ctx.beginPath();
           ctx.moveTo(x - 8, y - 13); ctx.lineTo(x - 2, y - 10);
           ctx.moveTo(x + 8, y - 13); ctx.lineTo(x + 2, y - 10);
@@ -3361,12 +3473,12 @@
           drawItemSprite(b.dish, b.x + 92, b.y + 83, 0.9);
         }
 
-        // Customer reaction speech bubbles
         if (b.speechTimer > 0 && b.speech) {
-          const shake = b.speechMood === "angry" ? Math.sin(t * 28) * 2.5 : 0;
-          const bg = b.speechMood === "angry" ? "#ffebee" : "#e8f5e9";
-          const border = b.speechMood === "angry" ? "#c62828" : "#2e7d32";
-          const txt = b.speechMood === "angry" ? "#b71c1c" : "#1b5e20";
+          const isAngry = b.speechMood === "shout" || b.speechMood === "timeout";
+          const shake = isAngry ? Math.sin(t * 28) * 2.5 : 0;
+          const bg = isAngry ? "#ffebee" : "#e8f5e9";
+          const border = isAngry ? "#c62828" : "#2e7d32";
+          const txt = isAngry ? "#b71c1c" : "#1b5e20";
           drawSpeechBubble(b.x + 92 + shake, b.y + 10, b.speech, bg, border, txt, 14);
         }
       });
@@ -3422,7 +3534,7 @@
         drawItemSprite(chef.holding, hx, hy, 1.0);
         const lbl = ITEM_LABELS[chef.holding] || "";
         if (lbl) {
-          roundRect(-44, -68, 88, 20, 6, "#2b1d14", "#ffd54f", 1.8);
+          roundRect(-48, -68, 96, 20, 6, "#2b1d14", "#ffd54f", 1.8);
           ctx.fillStyle = "#ffd54f";
           ctx.font = '900 12px "PingFang HK", sans-serif';
           ctx.textAlign = "center";
@@ -3513,7 +3625,6 @@
       drawStar(501, 34, 12, 5.5, score >= s2);
       drawStar(542, 34, 12, 5.5, score >= s3);
 
-      // Active single-game upgrade badges inside HUD
       const activeIcons = UPGRADE_CATALOG.filter(u => activeUpgrades[u.key]).map(u => u.icon).join(" ");
       ctx.fillStyle = activeIcons ? "#a5d6a7" : "#8d6e63";
       ctx.font = '800 11px "PingFang HK", sans-serif';
@@ -3534,7 +3645,7 @@
         roundRect(tx + 6, ty + 6, Math.max(4, (tw - 12) * ratio), 10, 4, barColor);
 
         ctx.fillStyle = "#2b1d14";
-        ctx.font = '900 14px "PingFang HK", sans-serif';
+        ctx.font = '900 13px "PingFang HK", sans-serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(tk.name, tx + tw / 2, ty + 31);
@@ -3654,51 +3765,52 @@
     }
 
     // =========================================================================
-    // OVERLAYS: STAGE SELECT + WALLET + SINGLE-GAME UPGRADES, PAUSE, RECIPE, RESULTS
+    // OVERLAYS: 4-STAGE SELECT + WALLET + SINGLE-GAME UPGRADES, PAUSE, RECIPE, RESULTS
     // =========================================================================
 
-    function drawStageCard(x, y, w, h, stageNum, unlocked, stars, best, dishesText, extraTag, unlockHint, accentColor, btnBg) {
+    function drawStageCard(x, y, w, h, stageNum, unlocked, stars, best, line1, line2, extraTag, unlockHint, accentColor, btnBg) {
       const cx = x + w / 2;
       roundRect(x, y, w, h, 14, unlocked ? "#3e2723" : "#241813", unlocked ? accentColor : "#5d4037", 3);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = unlocked ? "#ffd54f" : "#9e9e9e";
-      ctx.font = '900 24px "PingFang HK", sans-serif';
-      ctx.fillText(STAGE_CONFIGS[stageNum].shortTitle, cx, y + 36);
+      ctx.font = '900 21px "PingFang HK", sans-serif';
+      ctx.fillText(STAGE_CONFIGS[stageNum].shortTitle, cx, y + 32);
 
       ctx.fillStyle = unlocked ? "#fff8e1" : "#8d6e63";
-      ctx.font = '700 13px "PingFang HK", sans-serif';
-      ctx.fillText(dishesText, cx, y + 62);
+      ctx.font = '700 12px "PingFang HK", sans-serif';
+      ctx.fillText(line1, cx, y + 54);
+      if (line2) ctx.fillText(line2, cx, y + 71);
 
       if (extraTag) {
-        roundRect(cx - 72, y + 72, 144, 22, 6, unlocked ? "#006064" : "#37474f", unlocked ? "#84ffff" : "#607d8b", 1.5);
+        roundRect(cx - 72, y + 78, 144, 20, 6, unlocked ? "#006064" : "#37474f", unlocked ? "#84ffff" : "#607d8b", 1.5);
         ctx.fillStyle = unlocked ? "#e0f7fa" : "#b0bec5";
-        ctx.font = '800 12px "PingFang HK", sans-serif';
+        ctx.font = '800 11px "PingFang HK", sans-serif';
         ctx.textBaseline = "middle";
-        ctx.fillText(extraTag, cx, y + 83);
+        ctx.fillText(extraTag, cx, y + 88);
         ctx.textBaseline = "alphabetic";
       }
 
-      const starY = extraTag ? y + 118 : y + 106;
-      drawStar(cx - 38, starY + 3, 15, 7, stars >= 1);
-      drawStar(cx,      starY,     18, 8, stars >= 2);
-      drawStar(cx + 38, starY + 3, 15, 7, stars >= 3);
+      const starY = y + 122;
+      drawStar(cx - 36, starY + 3, 14, 6.5, stars >= 1);
+      drawStar(cx,      starY,     17, 7.5, stars >= 2);
+      drawStar(cx + 36, starY + 3, 14, 6.5, stars >= 3);
 
       ctx.fillStyle = unlocked ? "#ffcc80" : "#ffab91";
-      ctx.font = '700 13px "PingFang HK", sans-serif';
+      ctx.font = '700 12.5px "PingFang HK", sans-serif';
       if (!unlocked) {
-        ctx.fillText(unlockHint, cx, y + 158);
+        ctx.fillText(unlockHint, cx, y + 162);
       } else {
         const s1 = STAGE_CONFIGS[stageNum].starThresholds[0];
-        ctx.fillText(best > 0 ? `最高分：${best}` : `目標：${s1} 分 (1★)`, cx, y + 158);
+        ctx.fillText(best > 0 ? `最高分：${best}` : `目標：${s1} 分 (1★)`, cx, y + 162);
       }
 
-      roundRect(x + 28, y + 176, w - 56, 54, 12, unlocked ? btnBg : "#4e342e", unlocked ? "#fff8e1" : "#6d4c41", 2.5);
+      roundRect(x + 20, y + 180, w - 40, 52, 11, unlocked ? btnBg : "#4e342e", unlocked ? "#fff8e1" : "#6d4c41", 2.5);
       ctx.fillStyle = unlocked ? "#ffffff" : "#9e9e9e";
-      ctx.font = '900 20px "PingFang HK", sans-serif';
+      ctx.font = '900 18px "PingFang HK", sans-serif';
       ctx.textBaseline = "middle";
-      ctx.fillText(unlocked ? `開始第 ${stageNum} 關 ▶` : "🔒 尚未解鎖", cx, y + 203);
+      ctx.fillText(unlocked ? `開始第 ${stageNum} 關 ▶` : "🔒 尚未解鎖", cx, y + 206);
     }
 
     function drawOverlays() {
@@ -3708,76 +3820,80 @@
       ctx.fillStyle = "rgba(18, 12, 8, 0.82)";
       ctx.fillRect(0, 92, LOGICAL_W, LOGICAL_H - 92);
 
-      // 1. TITLE SCREEN (Stages 1-3 + Wallet + Single-Game Upgrades)
+      // 1. TITLE SCREEN (4 Stages + Wallet + Single-Game Upgrades)
       if (gameState === "title") {
-        roundRect(90, 102, 1100, 604, 18, "#2b1b14", "#d99b38", 4);
+        roundRect(82, 102, 1116, 604, 18, "#2b1b14", "#d99b38", 4);
 
-        // Header & Total Available Points Wallet
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#ffd54f";
         ctx.font = '900 34px "PingFang HK", sans-serif';
-        ctx.fillText("港式茶餐廳大作戰", 122, 142);
+        ctx.fillText("港式茶餐廳大作戰", 112, 142);
 
-        roundRect(410, 127, 64, 30, 8, "#c83e2b", "#ffab91", 2);
+        roundRect(400, 127, 64, 30, 8, "#c83e2b", "#ffab91", 2);
         ctx.fillStyle = "#ffffff";
         ctx.font = '900 15px "PingFang HK", sans-serif';
         ctx.textAlign = "center";
-        ctx.fillText(VERSION, 442, 142);
+        ctx.fillText(VERSION, 432, 142);
 
-        // Wallet pill
-        roundRect(814, 117, 346, 48, 12, "#1c120d", "#ffca28", 2.5);
+        roundRect(816, 117, 350, 48, 12, "#1c120d", "#ffca28", 2.5);
         ctx.fillStyle = "#ffcc80";
         ctx.font = '800 16px "PingFang HK", sans-serif';
         ctx.textAlign = "left";
-        ctx.fillText("🪙 可用積分", 834, 141);
+        ctx.fillText("🪙 可用積分", 836, 141);
         ctx.fillStyle = "#ffd54f";
         ctx.font = '900 26px "PingFang HK", monospace';
         ctx.textAlign = "right";
-        ctx.fillText(`${saveData.bankedPoints} 分`, 1142, 142);
+        ctx.fillText(`${saveData.bankedPoints} 分`, 1148, 142);
 
-        // 3 Stage Cards
+        // 4 Stage Cards
         drawStageCard(
-          120, 180, 332, 248, 1,
+          108, 178, 254, 250, 1,
           true, saveData.s1Stars, saveData.s1Best,
-          "菠蘿油 · 凍檸茶 · 沙嗲牛麵 · 西多士",
+          "菠蘿油 · 凍檸茶", "沙嗲牛麵 · 西多士",
           "", "", "#81c784", "#2e7d5b"
         );
         drawStageCard(
-          474, 180, 332, 248, 2,
+          376, 178, 254, 250, 2,
           saveData.s1Stars >= 1, saveData.s2Stars, saveData.s2Best,
-          "牛河 · 焗豬扒 · 叉燒飯 · 斑塊 · 奶茶",
-          "", "🔒 第 1 關取得 1★ 解鎖", "#ffb74d", "#e65100"
+          "乾炒牛河 · 焗豬扒飯", "叉燒飯 · 斑塊 · 奶茶",
+          "", "🔒 第 1 關 1★ 解鎖", "#ffb74d", "#e65100"
         );
         drawStageCard(
-          828, 180, 332, 248, 3,
+          644, 178, 254, 250, 3,
           saveData.s2Stars >= 1, saveData.s3Stars, saveData.s3Best,
-          "蛋撻 · 紅豆冰 · 咖央西多 · 羅宋通粉",
-          "🧽 污糟碟洗碗挑戰", "🔒 第 2 關取得 1★ 解鎖", "#4dd0e1", "#00838f"
+          "蛋撻 · 紅豆冰", "咖央西多 · 羅宋通粉",
+          "🧽 洗碗 + 02:45", "🔒 第 2 關 1★ 解鎖", "#4dd0e1", "#00838f"
+        );
+        drawStageCard(
+          912, 178, 254, 250, 4,
+          saveData.s3Stars >= 1, saveData.s4Stars, saveData.s4Best,
+          "黑椒牛扒 · 火腩煲", "肥牛粉絲 · 豉油雞 · 鴛鴦",
+          "🧽 洗碗 + 02:45", "🔒 第 3 關 1★ 解鎖", "#ff8a80", "#ad1457"
         );
 
         // Single-Game Upgrades Panel
-        roundRect(120, 444, 1040, 212, 14, "#21150f", "#8d6e63", 2.5);
+        roundRect(108, 444, 1060, 212, 14, "#21150f", "#8d6e63", 2.5);
         const selCost = getSelectedUpgradeCost();
 
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#ffd54f";
         ctx.font = '900 18px "PingFang HK", sans-serif';
-        ctx.fillText("⚡ 單局廚房升級（點擊選用 · 僅限下局生效）", 142, 470);
+        ctx.fillText("⚡ 單局廚房升級（點擊選用 · 僅限下局生效）", 132, 470);
 
         ctx.textAlign = "right";
         ctx.fillStyle = selCost > 0 ? "#81c784" : "#bcaaa4";
         ctx.font = '800 15px "PingFang HK", sans-serif';
         ctx.fillText(
           selCost > 0 ? `下局消耗：-${selCost} 分（剩餘 ${saveData.bankedPoints - selCost} 分）` : "尚未選用增益（可免費直接開局）",
-          1138, 470
+          1146, 470
         );
 
         UPGRADE_CATALOG.forEach((u, idx) => {
-          const ux = 140 + idx * 340;
+          const ux = 132 + idx * 346;
           const uy = 492;
-          const uw = 320;
+          const uw = 324;
           const uh = 146;
           const isSel = selectedUpgrades[u.key];
           const canAfford = isSel || (getSelectedUpgradeCost() + u.cost <= saveData.bankedPoints);
@@ -3812,7 +3928,7 @@
         ctx.textAlign = "center";
         ctx.fillStyle = "#bcaaa4";
         ctx.font = '700 13px "PingFang HK", sans-serif';
-        ctx.fillText("電腦：方向鍵 / WASD 移動，空白鍵 互動/放下，Shift 衝刺  |  點右上「i」預覽全部關卡食譜及洗碗教學", 640, 682);
+        ctx.fillText("電腦：方向鍵 / WASD 移動，空白鍵 互動/放下，Shift 衝刺  |  點右上「i」預覽全部 4 關食譜及洗碗教學", 640, 682);
       }
 
       // 2. PAUSED SCREEN
@@ -3839,7 +3955,7 @@
         ctx.fillText("返回選關 / 升級", 640, 495);
       }
 
-      // 3. STAGE-SWITCHABLE RECIPE & CONTROLS MANUAL
+      // 3. 4-STAGE RECIPE & CONTROLS MANUAL
       if (gameState === "recipe") {
         const cfg = STAGE_CONFIGS[recipeTabStage];
         roundRect(140, 100, 1000, 608, 18, "#2b1b14", "#d99b38", 4);
@@ -3849,16 +3965,15 @@
         ctx.textBaseline = "alphabetic";
         ctx.fillText(`${cfg.title} — 食譜 & 操作說明 (點擊空白處返回)`, 640, 138);
 
-        // Stage tabs
-        [1, 2, 3].forEach((sNum, idx) => {
-          const tx = 380 + idx * 182;
+        [1, 2, 3, 4].forEach((sNum, idx) => {
+          const tx = 312 + idx * 166;
           const active = recipeTabStage === sNum;
-          roundRect(tx, 152, 156, 36, 9, active ? "#d99b38" : "#3e2723", active ? "#fff8e1" : "#8d6e63", 2);
+          roundRect(tx, 152, 150, 36, 9, active ? "#d99b38" : "#3e2723", active ? "#fff8e1" : "#8d6e63", 2);
           ctx.fillStyle = active ? "#1f1106" : "#ffcc80";
-          ctx.font = '900 15px "PingFang HK", sans-serif';
+          ctx.font = '900 14px "PingFang HK", sans-serif';
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(STAGE_CONFIGS[sNum].shortTitle, tx + 78, 170);
+          ctx.fillText(STAGE_CONFIGS[sNum].shortTitle, tx + 75, 170);
         });
 
         const rows = cfg.recipes;
@@ -3883,7 +3998,7 @@
         ctx.fillStyle = "#81c784";
         ctx.font = '900 19px "PingFang HK", sans-serif';
         ctx.textAlign = "center";
-        ctx.fillText("操作 & 第 3 關洗碗說明", 640, 460);
+        ctx.fillText("操作 & 第 3–4 關洗碗說明", 640, 460);
 
         ctx.fillStyle = "#ffcc80";
         ctx.font = '900 15px "PingFang HK", sans-serif';
@@ -3902,12 +4017,12 @@
 
         ctx.fillStyle = "#84ffff";
         ctx.font = '900 15px "PingFang HK", sans-serif';
-        ctx.fillText("🧽 第 3 關洗碗循環", 672, 492);
+        ctx.fillText("🧽 第 3–4 關洗碗循環", 672, 492);
 
         const washLines = [
           "• 每局有 4 隻乾淨碟，每次出餐會用 1 隻",
           "• 客人食完後，污糟碟會出現喺「出餐位」下方回收位",
-          "• 拎起污糟碟行去左上角「洗碗槽」放低再按互動清洗",
+          "• 拎起污糟碟行左一步到「洗碗槽」放低再按互動清洗",
           "• 洗乾淨後會自動返去乾淨碟堆，唔怕無碟出餐！"
         ];
         ctx.fillStyle = "#e0f7fa";
@@ -3964,8 +4079,13 @@
             stars >= 1 ? "🎉 已解鎖「第 3 關：下午茶 (洗碗挑戰)」！" : `再加把勁！達到 ${s1} 分即可解鎖第 3 關`,
             640, 474
           );
+        } else if (currentStage === 3) {
+          ctx.fillText(
+            stars >= 1 ? "🎉 已解鎖「第 4 關：晚市小菜 (洗碗挑戰)」！" : `再加把勁！達到 ${s1} 分即可解鎖第 4 關`,
+            640, 474
+          );
         } else {
-          ctx.fillText(`第 3 關歷史最高：${saveData.s3Best} 分  |  返回主畫面可用積分買單局升級`, 640, 474);
+          ctx.fillText(`第 4 關歷史最高：${saveData.s4Best} 分  |  恭喜完成全部 4 關！`, 640, 474);
         }
 
         roundRect(360, 502, 260, 72, 14, "#2e7d5b", "#a5d6a7", 3.5);
@@ -3976,10 +4096,12 @@
 
         const canNext2 = currentStage === 1 && saveData.s1Stars >= 1;
         const canNext3 = currentStage === 2 && saveData.s2Stars >= 1;
-        const hasNext = canNext2 || canNext3;
+        const canNext4 = currentStage === 3 && saveData.s3Stars >= 1;
+        const hasNext = canNext2 || canNext3 || canNext4;
+        const nextLabel = canNext2 ? "挑戰第 2 關 ▶" : (canNext3 ? "挑戰第 3 關 ▶" : (canNext4 ? "挑戰第 4 關 ▶" : "選關 / 買升級"));
         roundRect(660, 502, 260, 72, 14, hasNext ? "#e65100" : "#5d4037", hasNext ? "#ffe082" : "#d7ccc8", 3.5);
         ctx.fillStyle = "#ffffff";
-        ctx.fillText(canNext2 ? "挑戰第 2 關 ▶" : (canNext3 ? "挑戰第 3 關 ▶" : "選關 / 買升級"), 790, 538);
+        ctx.fillText(nextLabel, 790, 538);
       }
 
       ctx.restore();
